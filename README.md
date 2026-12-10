@@ -43,10 +43,12 @@
 일상 가계부와 **완전히 분리된** 결혼 준비 전용 공간입니다 (월별 통계·누적 잔액에 영향 없음).
 
 - **D-day 헤더**: 결혼식 날짜 카운트다운 + 총예산(항목 계획 합계) 대비 지출 진행률 + 사람별 부담 요약 + 외부 검증 시트 바로가기(선택)
-- **예산**: 항목별 계획 금액·부담 주체(나/상대/공동)·결제 내역(계약금/중도금/잔금)과 결제별 정산 금액, 계획 대비 사용률
-- **일정**: 체촌·옷 픽업 같은 약속을 미니 달력·D-n 목록으로 관리, 같은 달이면 메인 화면 배너와 달력 마커로 알림
+- **예산**: 항목별 계획 금액·부담 주체(나/상대/공동)·결제 내역(계약금/중도금/잔금)과 결제별 정산 금액, 계획 대비 사용률. 진행 상태(미정~최종완료)로 걸러 보고, 분류별로 묶어 소계를 볼 수 있습니다. 축의금으로 내는 식대처럼 따로 계산하는 항목은 총예산·정산에서 뺄 수 있습니다
+- **정산**: 결제한 금액 중 아직 정산 안 된 금액을 한 화면에 모아 보고, 메신저에 붙여 넣을 글로 복사
+- **일정**: 체촌·옷 픽업 같은 약속을 미니 달력·D-n 목록으로 관리, 같은 달이면 메인 화면 배너와 달력 마커로 알림. 일정에 예산 항목을 연결하면 예산 행에 다음 일정이 보입니다
 - **체크리스트**: 표준 결혼 준비 순서(D-12개월~식후) 템플릿 제공, 시기별 진행률
-- **업체**: 후보 업체 견적 비교, 확정 시 예산 항목에 견적가 자동 반영
+- **업체**: 후보 업체를 비교 묶음(사회자, 헤어변형 …)별 카드로 견적 비교, 링크 저장, 확정 시 예산 항목에 견적가 자동 반영
+- **자료 가져오기**: 따로 정리해 둔 결혼 준비 자료(JSON)를 헤더 설정 창에서 가져옵니다. 지금 있는 내용과 먼저 비교해 보여 주고, 새 문서만 만듭니다. 겹치거나 중복으로 보이는 것은 꺼 둔 채로 보여 주며, 이미 있는 항목은 고치지 않습니다
 - **메모**: 두 사람이 함께 쓰는 공유 메모장
 - 결혼 탭에서 + 버튼은 보고 있는 세그먼트의 항목(예산 항목·일정·할 일·업체)을 추가합니다
 - 상대가 그 사이 같은 항목이나 메모를 고쳤다면, 저장 전에 덮어쓸지 묻습니다
@@ -241,7 +243,7 @@ python -m http.server 8000
 ### `settings` 컬렉션
 ```
 settings/budget   { amount, months: { "YYYY-MM": amount } }   // 기본 월 예산 + 특정 달 전용 예산
-settings/wedding  { date, memo, sheetUrl }                     // 결혼식 날짜, 공유 메모, 검증 시트 링크
+settings/wedding  { date, memo, sheetUrl, time(선택), place(선택) }   // 결혼식 날짜, 공유 메모, 검증 시트 링크, 예식 시각·장소
 ```
 
 ### `budget_plans` 컬렉션 (문서 ID = 이메일)
@@ -254,11 +256,14 @@ settings/wedding  { date, memo, sheetUrl }                     // 결혼식 날�
 총예산은 저장하지 않고 항목 계획 금액의 합으로 계산합니다.
 
 ```
-wedding_items   { name, category, planned, payer(이메일|"both"), payments:[{label,amount,date,settledAmount(정산된 금액),settled(전액 정산 여부)}], memo, order, vendorId }
+wedding_items   { name, category, planned, payer(이메일|"both"), payments:[{label,amount,date,settledAmount(정산된 금액),settled(전액 정산 여부)}], memo, order, vendorId,
+                  vendor(업체 이름, 선택), status(직접 고른 진행 상태, 선택), excludeSettle(정산·총예산에서 빼기, 선택) }
 wedding_tasks   { title, period(시기 그룹 ID), done, memo, order }
-wedding_vendors { category, name, price, contact, memo, status("candidate"|"chosen") }
-wedding_events  { title, date, time(선택), memo }   // 체촌·픽업 등 일정 — 메인 달력 마커·배너에도 사용
+wedding_vendors { category, name, price, contact, memo, status("candidate"|"chosen"), group(비교 묶음 이름, 선택), url(링크, 선택) }
+wedding_events  { title, date, time(선택), memo, itemId(연결한 예산 항목, 선택) }   // 체촌·픽업 등 일정 — 메인 달력 마커·배너에도 사용
 ```
+
+"선택" 필드는 없어도 되는 값입니다. 예전에 만든 문서에는 없고, 값을 넣었을 때만 저장합니다. 진행 상태는 `status`가 없으면 결제 내역으로 정합니다(다 냈으면 결제완료, 일부 냈으면 계약완료, 업체가 있으면 계약예정, 아니면 미정). 자료 가져오기로 만든 문서의 ID는 `art_`로 시작합니다.
 
 > ⚠️ 예산안·결혼 탭을 쓰려면 `firestore.rules`의 `budget_plans`·`wedding_*` 블록이 콘솔에 게시되어 있어야 합니다. 규칙을 예전에 붙여넣었다면 최신 파일로 다시 게시하세요. (`wedding_guests`는 하객 기능을 되살릴 수 있도록 규칙에만 남아 있습니다.)
 
