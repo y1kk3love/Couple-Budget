@@ -8,7 +8,7 @@ import { fmtMoney, fmtMoneyShort, escapeHtml, ownerName, emptyStateHTML, showToa
 import { getWeddingCategory, WEDDING_CATEGORIES, WEDDING_STATUSES } from "../constants.js";
 import {
   fetchWeddingConfig, fetchWeddingItems, fetchWeddingTasks, fetchWeddingVendors,
-  fetchWeddingEvents, itemSpent, itemSettled, weddingTotals, itemStatus,
+  fetchWeddingEvents, itemSpent, itemSettled, weddingTotals, itemStatus, splitTotals, splitStatus,
   saveWeddingItemOrders
 } from "../weddingDb.js";
 import {
@@ -255,6 +255,10 @@ function renderBudgetRow(it, { drag, today }) {
       `<span class="wd-unsettled">미정산 ${fmtMoney(unsettled)}원</span>`,
     ].filter(Boolean).join(" · ");
   }
+  // 각자 몫을 나눠 적은 결제가 있으면 사람별 상태를 한 줄 더 — "선민 다 냄 · 경진 500,000원 남음"
+  const who = it.excludeSettle ? [] : splitTotals(it.payments).filter(p => p.share > 0);
+  const whoLine = who.map(p =>
+    `<span class="${p.left > 0 ? "wd-unsettled" : "wd-settled"}">${escapeHtml(ownerName(p.who))} ${splitStatus(p, fmtMoney)}</span>`).join(" · ");
   // 업체·메모·다음 일정 — 있을 때만 한 줄
   const next = nextEventOf(it.id, today);
   const nextTxt = next ? `${Number(next.date.slice(5, 7))}/${Number(next.date.slice(8))} ${next.title}` : "";
@@ -278,6 +282,7 @@ function renderBudgetRow(it, { drag, today }) {
             <div class="pfill" style="width:${pctSettled}%;background:${color}"></div>
           </div>
           ${settleLine ? `<div class="wd-settle-line">${settleLine}</div>` : ""}
+          ${whoLine ? `<div class="wd-settle-line wd-who-line">${whoLine}</div>` : ""}
           ${infoLine}
         </div>
         <div class="wd-item-pct ${pctCls}" title="계획 대비 사용">${usedPct == null ? "" : `${usedPct}%`}</div>

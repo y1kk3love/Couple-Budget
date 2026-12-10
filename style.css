@@ -1037,8 +1037,8 @@ a:focus-visible {
 }
 .wd-item-pct.over { color: var(--expense); }
 .wd-item-pct.zero { color: var(--text-3); font-weight: 500; }
-.wd-settled { color: var(--income); font-weight: 600; }
-.wd-unsettled { color: var(--warn-text); font-weight: 600; }
+.wd-settled { color: var(--income); font-weight: 600; white-space: nowrap; }
+.wd-unsettled { color: var(--warn-text); font-weight: 600; white-space: nowrap; }
 /* 예산 항목 그래프 두 겹 — 채운 색: 정산 완료, 빗금: 미정산 지출.
    카테고리 색이 파스텔이라 예전처럼 35% 투명도로 그리면 미정산 부분이 거의 보이지 않았다 */
 .wd-pbar-layered { position: relative; }
@@ -1072,6 +1072,36 @@ a:focus-visible {
 .wd-pay-row.settled .wd-pay-settle-full { display: none; }
 .wd-pay-row.settled .wd-pay-settle-done { display: inline; }
 .wd-pay-row.settled .wd-pay-settle-amt { color: var(--income); }
+/* 결제를 각자 몫으로 나눠 적기 (항목 모달) — 사람마다 한 줄: 이름 · 몫 · 낸 돈 · 다 냄 */
+.wd-pay-split { flex-basis: 100%; display: grid; gap: 4px; font-size: 0.75rem; color: var(--text-3); }
+.wd-split-row {
+  display: grid; grid-template-columns: minmax(40px, auto) minmax(0, 1fr) minmax(0, 1fr) 52px;
+  align-items: center; gap: 6px;
+}
+.wd-split-row .wd-pay-settle-amt { width: 100%; min-width: 0; }
+.wd-split-head { font-size: 0.75rem; }
+.wd-split-head span { padding-left: 2px; }
+.wd-split-who { color: var(--text-2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-split-done { display: none; color: var(--income); font-weight: 600; text-align: center; }
+.wd-split-row.done .wd-split-full { display: none; }
+.wd-split-row.done .wd-split-done { display: block; }
+.wd-split-row.done .wd-split-paid { color: var(--income); }
+.wd-split-row.none .wd-split-full { visibility: hidden; }
+.wd-split-foot { display: flex; align-items: center; gap: 8px; }
+.wd-split-note { color: var(--warn-text); flex: 1; min-width: 0; }
+.wd-split-gap { flex: 1; }
+.wd-split-note:not(.hidden) + .wd-split-gap { display: none; }
+.wd-split-toggle {
+  background: none; border: none; padding: 0.2rem 0.1rem; margin-left: auto; flex-shrink: 0;
+  font-size: 0.75rem; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+}
+.wd-who-line { margin-top: 2px; }
+/* 좁은 화면 — 7자리 금액이 잘리지 않게 칸 사이와 안쪽 여백을 줄인다 */
+@media (max-width: 400px) {
+  .wd-split-row { grid-template-columns: minmax(36px, auto) minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 4px; }
+  .wd-split-row .wd-pay-settle-amt { padding-inline: 0.35rem; }
+  .wd-split-row .wd-pay-settle-full { padding-inline: 0.2rem; }
+}
 .wd-empty-note { font-size: 0.85rem; color: var(--text-3); padding: 8px 0; }
 
 /* 결제 내역 (항목 모달) */
@@ -1171,6 +1201,9 @@ a:focus-visible {
 }
 .wd-settle-val { font-family: var(--mono); color: var(--text); }
 .wd-settle-row.strong .wd-settle-val { color: var(--income); font-weight: 600; }
+/* 사람별 남은 몫 — 남았으면 경고색, 다 냈으면 수입색 */
+.wd-settle-val.wd-unsettled { color: var(--warn-text); }
+.wd-settle-val.wd-settled { color: var(--income); }
 .wd-settle-copy { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
 .wd-settle-pay, .wd-vendor-row {
   display: flex; align-items: center; gap: 12px; padding: 0.8rem 1rem; cursor: pointer;
@@ -1481,11 +1514,11 @@ a:focus-visible {
 
   /* 줄지어 있는 작은 칩·세그먼트 — 겉모습은 36px, 보이지 않는 영역으로 위아래 4px씩 넓혀 44px */
   .scope-btn, .sort-key-btn, .sort-dir-btn, .filter-toggle-btn,
-  .cat-chip, .preset-btn, .wd-pay-settle-full, .name-chip {
+  .cat-chip, .preset-btn, .wd-pay-settle-full, .name-chip, .wd-split-toggle {
     position: relative; min-height: 36px; min-width: 44px;
   }
   .scope-btn::after, .sort-key-btn::after, .sort-dir-btn::after, .filter-toggle-btn::after,
-  .cat-chip::after, .preset-btn::after, .wd-pay-settle-full::after, .wd-sheet-link::after, .name-chip::after,
+  .cat-chip::after, .preset-btn::after, .wd-pay-settle-full::after, .wd-sheet-link::after, .name-chip::after, .wd-split-toggle::after,
   .wd-vendor-link::after {
     content: ""; position: absolute; inset: -4px 0;
   }

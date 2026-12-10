@@ -178,6 +178,7 @@ export async function deleteWeddingEvent(id) {
 // ── 파생 합계·상태·정산 계산 — js/weddingCalc.js (순수 함수) ──
 export {
   itemSpent, paymentSettled, itemSettled, weddingTotals,
+  paymentSplit, defaultSplit, splitWithShare, splitWithPaid, applySplit, splitTotals, splitStatus,
   itemStatus, autoItemStatus, settleSummary, settleText, settleShare
 } from "./weddingCalc.js";
 
