@@ -1143,6 +1143,78 @@ a:focus-visible {
 .wd-choose-btn { width: 100%; background: var(--accent-bg); color: var(--accent); }
 .wd-choose-btn:hover { filter: none; background: var(--accent-fill); color: #fff; }
 
+/* 예산 세그먼트 — 진행 상태 칩 + 분류별/순서대로 전환 */
+.wd-budget-bar { margin-bottom: 10px; }
+/* 분류별 보기: 분류 카드 하나에 항목을 얇은 구분선으로 (목록 화면의 날짜 카드와 같은 모양) */
+.wd-cat-group .fixed-item { box-shadow: none; border-radius: 0; background: none; }
+.wd-cat-group .fixed-item + .fixed-item { border-top: 1px solid var(--border); }
+.wd-cat-group .fixed-item:hover { background: var(--surface-hover); }
+.wd-cat-count { font-weight: 500; color: var(--text-3); margin-left: 4px; }
+.wd-item-info { margin-top: 5px; line-height: 1.5; overflow-wrap: anywhere; }
+.wd-item-next { color: var(--accent); white-space: nowrap; }
+.wd-item-next .ico { margin-right: 3px; }
+.wd-excluded-line { font-size: 0.75rem; color: var(--text-3); margin-top: 6px; }
+
+/* 정산 세그먼트 */
+.wd-settle-card {
+  background: var(--surface); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card); padding: 1.25rem; margin-bottom: 12px;
+}
+.wd-settle-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.wd-settle-label { font-size: 0.8rem; color: var(--text-2); }
+.wd-settle-big { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.03em; font-family: var(--mono); color: var(--text); }
+.wd-settle-card .field-hint { margin-bottom: 10px; }
+.wd-settle-card .field-hint strong { color: var(--text); font-family: var(--mono); }
+.wd-settle-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  font-size: 0.85rem; color: var(--text-2); padding: 7px 0; border-top: 1px solid var(--border);
+}
+.wd-settle-val { font-family: var(--mono); color: var(--text); }
+.wd-settle-row.strong .wd-settle-val { color: var(--income); font-weight: 600; }
+.wd-settle-copy { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
+.wd-settle-pay, .wd-vendor-row {
+  display: flex; align-items: center; gap: 12px; padding: 0.8rem 1rem; cursor: pointer;
+  border-top: 1px solid var(--border);
+  transition: background calc(0.15s * var(--motion-scale));
+}
+.wd-settle-pay:hover, .wd-vendor-row:hover { background: var(--surface-hover); }
+.wd-settle-pay.done .fixed-name, .wd-settle-pay.done .fixed-amount { color: var(--text-2); font-weight: 500; }
+.wd-settle-pay .wd-settle-line { margin-top: 2px; color: var(--text-3); }
+
+/* 업체 세그먼트 — 비교 묶음 카드 */
+.wd-vendor-row .fixed-meta { overflow-wrap: anywhere; line-height: 1.5; }
+.wd-vendor-link {
+  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; position: relative;
+  padding: 4px 10px; border-radius: 20px; background: var(--accent-bg); color: var(--accent);
+  font-size: 0.75rem; font-weight: 600; text-decoration: none;
+}
+.wd-vendor-link:hover { background: var(--accent-fill); color: #fff; }
+
+/* 결혼 준비 자료 가져오기 (weddingImportModal.js) */
+.wd-import-open { display: block; width: 100%; margin-top: 10px; }
+.wd-import-preview { margin-top: 1rem; }
+.wd-imp-summary { font-size: 0.85rem; color: var(--text-2); margin-bottom: 8px; line-height: 1.5; }
+.wd-imp-summary strong { color: var(--text); }
+.wd-imp-error {
+  font-size: 0.85rem; line-height: 1.5; color: var(--text);
+  background: var(--surface2); border-left: 3px solid var(--expense);
+  border-radius: 6px; padding: 8px 10px;
+}
+.wd-imp-bulk { margin: 10px 0 4px; }
+.wd-imp-kind { font-size: 0.8rem; font-weight: 600; color: var(--text-2); margin: 14px 0 2px; }
+.wd-imp-row {
+  display: flex; align-items: flex-start; gap: 10px; padding: 8px 0;
+  border-top: 1px solid var(--border); cursor: pointer;
+}
+.wd-imp-row input { accent-color: var(--accent); width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; cursor: pointer; }
+.wd-imp-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.wd-imp-title { font-size: 0.85rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.wd-imp-detail { font-size: 0.75rem; color: var(--text-2); overflow-wrap: anywhere; line-height: 1.5; }
+.wd-imp-match { font-size: 0.75rem; color: var(--warn-text); overflow-wrap: anywhere; line-height: 1.5; }
+.wd-imp-row:is(.imported, .conflict) { cursor: default; }
+.wd-imp-row:is(.imported, .conflict) .wd-imp-title { color: var(--text-2); font-weight: 500; }
+.wd-imp-row:is(.imported, .conflict) .wd-imp-match { color: var(--text-2); }
+
 /* 결혼 일정 배너 (메인 화면, 요약 바 아래) */
 .wd-banner {
   margin: 10px 1.5rem 0; padding: 0.65rem 1rem;
@@ -1164,6 +1236,11 @@ a:focus-visible {
 
 /* 일정 세그먼트 — 좌: 목록 스크롤 / 우: 달력 */
 .wd-seg { flex-wrap: wrap; }
+/* 좁은 화면: 여섯 칸을 한 줄에 — 남는 폭을 고르게 나눈다 (다섯 칸일 때의 여백 그대로면 375px에서 "메모"만 둘째 줄로 넘어갔다) */
+@media (max-width: 480px) {
+  .wd-seg { display: flex; flex-wrap: nowrap; }
+  .wd-seg .scope-btn { flex: 1 1 auto; min-width: 0; padding-inline: 4px; white-space: nowrap; }
+}
 .wd-events-layout {
   display: grid; grid-template-columns: 1fr 320px;
   gap: 1rem; align-items: start;
@@ -1391,9 +1468,12 @@ a:focus-visible {
   .filter-apply-btn, .filter-reset-btn, .type-btn, .kind-btn,
   .form-row input, .form-row select, .amount-input-wrap input,
   .filter-row input, .filter-row select, .plan-edit input,
-  .ctx-row, .wd-task-row, .wd-banner, .cat-bar-item.clickable {
+  .ctx-row, .wd-task-row, .wd-banner, .cat-bar-item.clickable,
+  .wd-settle-pay, .wd-vendor-row, .wd-imp-row {
     min-height: 44px;
   }
+  .wd-imp-row { align-items: center; }
+  .wd-imp-row input { margin-top: 0; }
   .logout-btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; }
   .cat-bar-item.clickable { display: flex; flex-direction: column; justify-content: center; }
   .wd-banner { display: flex; align-items: center; } /* .hidden은 !important라 그대로 숨는다 */
@@ -1404,10 +1484,11 @@ a:focus-visible {
     position: relative; min-height: 36px; min-width: 44px;
   }
   .scope-btn::after, .sort-key-btn::after, .sort-dir-btn::after, .filter-toggle-btn::after,
-  .cat-chip::after, .preset-btn::after, .wd-pay-settle-full::after, .wd-sheet-link::after, .name-chip::after {
+  .cat-chip::after, .preset-btn::after, .wd-pay-settle-full::after, .wd-sheet-link::after, .name-chip::after,
+  .wd-vendor-link::after {
     content: ""; position: absolute; inset: -4px 0;
   }
-  .wd-sheet-link { min-height: 36px; }
+  .wd-sheet-link, .wd-vendor-link { min-height: 36px; }
 
   /* 작은 삭제·드래그 손잡이 */
   .pe-del, .wd-pay-del, .pe-drag, .wd-item-drag {
@@ -1485,13 +1566,13 @@ a:focus-visible {
 @keyframes m-rise-sm { from { opacity: 0; transform: translateY(6px); } }
 .view.entering:not(.dir-next):not(.dir-prev) :is(
   .calendar-wrap, .list-toolbar, .sort-bar, .list-group, .section-header, .fixed-list > *,
-  .stats-card, .plan-card, .wd-header, .wd-seg, .wd-progress, .wd-memo-card, .wd-minical, .empty-state, .cal-day-panel, .list-result) {
+  .stats-card, .plan-card, .wd-header, .wd-seg, .wd-progress, .wd-memo-card, .wd-minical, .empty-state, .cal-day-panel, .list-result, .wd-settle-card) {
   animation: m-rise-sm calc(200ms * var(--motion-scale)) var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * calc(20ms * var(--motion-scale)));
 }
 .view.entering.first:not(.dir-next):not(.dir-prev) :is(
   .calendar-wrap, .list-toolbar, .sort-bar, .list-group, .section-header, .fixed-list > *,
-  .stats-card, .plan-card, .wd-header, .wd-seg, .wd-progress, .wd-memo-card, .wd-minical, .empty-state, .cal-day-panel, .list-result) {
+  .stats-card, .plan-card, .wd-header, .wd-seg, .wd-progress, .wd-memo-card, .wd-minical, .empty-state, .cal-day-panel, .list-result, .wd-settle-card) {
   animation: m-rise calc(480ms * var(--motion-scale)) var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * calc(28ms * var(--motion-scale)));
 }

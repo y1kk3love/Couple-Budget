@@ -3,3 +3,6 @@ excel/
 
 # Claude Code 세션 설정
 .claude/
+
+# 개인 자료 (결혼 준비 가져오기용 파일 등) — 공개 저장소에 올리지 않는다
+private/

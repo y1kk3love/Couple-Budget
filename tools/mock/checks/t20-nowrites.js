@@ -16,7 +16,7 @@ export default async function ({ first }) {
 
   for (const v of ["calendar", "list", "stats", "fixed", "plan", "wedding"]) { await __go(v); await __settle(); }
   // 결혼 세그먼트
-  for (const seg of ["budget", "events", "checklist", "vendors", "memo"]) {
+  for (const seg of ["budget", "settle", "events", "checklist", "vendors", "memo"]) {
     document.querySelector(`#view-wedding .scope-btn[data-seg="${seg}"]`)?.click(); await __wait(200);
   }
   // 지난달 갔다가 돌아오기 (이미 지나간 달은 고정비가 반영돼 있어 새로 생길 것이 없다)
@@ -25,7 +25,7 @@ export default async function ({ first }) {
   await __go("list"); await __go("stats");
   document.getElementById("nextMonth").click(); await __wait(500);
 
-  // 창을 열었다 저장 없이 닫기: 내역 추가, 내역 수정, 고정비 수정, 예산, 결혼 항목
+  // 창을 열었다 저장 없이 닫기: 내역 추가, 내역 수정, 고정비 수정, 예산, 결혼 항목, 결혼 자료 가져오기
   document.getElementById("addTxBtn").click(); await __wait(200); await closeAll();
   await __go("list"); await __settle();
   document.querySelector("#view-list .tx-item")?.click(); await __wait(250); await closeAll();
@@ -37,6 +37,17 @@ export default async function ({ first }) {
   await __go("wedding");
   document.querySelector('#view-wedding .scope-btn[data-seg="budget"]')?.click(); await __wait(250);
   document.querySelector("#view-wedding [data-wd-item]")?.click(); await __wait(200); await closeAll();
+  // 설정 → 자료 가져오기 창: 파일을 골라 미리보기까지 보고 닫는다 (가져오기를 누르기 전에는 아무것도 쓰지 않는다)
+  document.querySelector("#view-wedding .wd-header")?.click(); await __wait(250);
+  document.getElementById("wdImportOpen")?.click(); await __wait(450);
+  {
+    const src = { w: { d: "2031-01-01" }, items: [{ id: 1, c: "답례품", n: "둘러보기 검사", t: 1000 }], pays: [], evs: [], cands: [], cg: [] };
+    const dt = new DataTransfer(); dt.items.add(new File([JSON.stringify(src)], "t20.json", { type: "application/json" }));
+    const inp = document.getElementById("wdImportFile"); inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
+    await __wait(500);
+    t.ok(document.querySelectorAll("#wdImportPreview .wd-imp-row").length > 0, "자료 가져오기 미리보기가 뜨지 않음");
+  }
+  await closeAll();
   await __go("calendar"); await __settle();
 
   const ym = `${st.currentYear}-${String(st.currentMonth).padStart(2, "0")}`;

@@ -307,7 +307,7 @@ export function setupSheetDrag() {
 const STAGGER = [
   ".calendar-wrap", ".list-toolbar", ".sort-bar", ".list-group", ".section-header",
   ".fixed-list > *", ".stats-card", ".plan-card", ".wd-header", ".wd-seg", ".wd-progress",
-  ".wd-memo-card", ".wd-minical", ".empty-state", ".cal-day-panel", ".list-result",
+  ".wd-memo-card", ".wd-minical", ".empty-state", ".cal-day-panel", ".list-result", ".wd-settle-card",
 ].join(", ");
 const ENTER_ANIMS = new Set(["m-rise", "m-rise-sm", "m-slide-next", "m-slide-prev", "m-bar-grow", "m-col-grow", "m-donut"]);
 const ENTER_HOLD_MS = 200;      // 자리표시를 먼저 그리는 화면(결혼 탭 첫 진입)의 실제 내용이 올 때까지 기다린다

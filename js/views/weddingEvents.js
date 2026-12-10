@@ -4,7 +4,7 @@
 // ================================================================
 
 import state from "../state.js";
-import { escapeHtml, todayStr } from "../utils.js";
+import { escapeHtml, todayStr, icon } from "../utils.js";
 import { openWeddingEventModal } from "../modals/weddingModal.js";
 
 // 미니 달력이 보여주는 연월 — 재렌더에도 유지, 기본은 오늘
@@ -89,12 +89,17 @@ function renderEventList() {
   const upcoming = events.filter(e => e.date >= today);
   const past     = events.filter(e => e.date < today).slice().reverse(); // 최근에 지난 순
 
+  // 연결된 예산 항목이 있으면 이름을 함께 보여 준다 (지워진 항목이면 표시하지 않는다)
+  const linked = e => {
+    const it = e.itemId ? state.wedding.items.find(i => i.id === e.itemId) : null;
+    return it ? ` · <span class="wd-item-next">${icon("wallet", 12)}${escapeHtml(it.name)}</span>` : "";
+  };
   const row = (e, isPast) => `
     <div class="fixed-item ${isPast ? "wd-event-past" : ""}" data-wd-event="${escapeHtml(e.id)}" data-flip-key="${escapeHtml(e.id)}" role="button" tabindex="0">
       <span class="wd-event-dday">${dLabel(e.date)}</span>
       <div class="fixed-info">
         <div class="fixed-name">${escapeHtml(e.title)}</div>
-        <div class="fixed-meta">${fmtEventDate(e)}${e.memo ? ` · ${escapeHtml(e.memo)}` : ""}</div>
+        <div class="fixed-meta">${fmtEventDate(e)}${e.memo ? ` · ${escapeHtml(e.memo)}` : ""}${linked(e)}</div>
       </div>
     </div>`;
 

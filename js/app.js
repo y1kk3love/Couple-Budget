@@ -24,6 +24,7 @@ import { renderPlanView, resetPlanEdit } from "./views/plan.js";
 import { renderWeddingView, setWeddingSegment, markWeddingStale, weddingAddAction } from "./views/wedding.js";
 import { resetMemoDraft } from "./views/weddingMemo.js";
 import { setupWeddingModals } from "./modals/weddingModal.js";
+import { setupWeddingImportModal } from "./modals/weddingImportModal.js";
 import { fetchWeddingEvents } from "./weddingDb.js";
 import { startSync } from "./sync.js";
 import { setupBackup } from "./backup.js";
@@ -552,6 +553,7 @@ setupFixedModal();
 setupCsvModal();
 setupBudgetModal();
 setupWeddingModals();
+setupWeddingImportModal();
 setupCategoryDetailModal();
 setupBackup();
 setupAmountHints(); // 금액 입력칸 아래 읽기 표시 (3,500만원)

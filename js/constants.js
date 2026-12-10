@@ -54,6 +54,12 @@ export const WEDDING_CATEGORIES = [
   { id: "house",     name: "신혼집",         color: "#eed7ba" }, // Buttercream
   { id: "invite",    name: "청첩장·식전영상", color: "#aba6d4" },
   { id: "flower",    name: "부케·꽃장식",    color: "#fac7b1" },
+  // 2026-12 추가 — 세부 항목을 옮겨 오면서 "기타"로 뭉개지던 분류 (기존 문서의 분류 값은 그대로)
+  { id: "beauty",    name: "뷰티·관리",      color: "#e6b4dd" },
+  { id: "family",    name: "혼주·가족",      color: "#c8b59b" },
+  { id: "snap",      name: "스냅·영상",      color: "#a9d3ea" },
+  { id: "mc",        name: "사회·축가",      color: "#cfd58f" },
+  { id: "gift",      name: "답례품",         color: "#b7dcc0" },
   { id: "etc_w",     name: "기타",           color: "#c5c5b9" },
 ];
 
@@ -71,7 +77,11 @@ export const WEDDING_PERIODS = [
   { id: "dweek", label: "D-week" },
   { id: "dday",  label: "D-day" },
   { id: "after", label: "식후" },
+  { id: "anytime", label: "시기 미정" }, // 날짜를 정하지 않은 할 일
 ];
+
+// 예산 항목의 진행 상태 — 배열 순서가 곧 진행 순서. 항목에 저장된 값이 없으면 결제 내역으로 정한다 (weddingCalc.itemStatus)
+export const WEDDING_STATUSES = ["미정", "계약예정", "계약완료", "진행중", "결제완료", "최종완료"];
 
 // 표준 결혼 준비 체크리스트 — '불러오기' 버튼으로 시딩 (문서 ID tpl_<index> 고정, 멱등)
 export const WEDDING_CHECKLIST_TEMPLATE = [

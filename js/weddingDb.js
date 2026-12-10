@@ -175,33 +175,39 @@ export async function deleteWeddingEvent(id) {
   await deleteDoc(doc(db, "wedding_events", id));
 }
 
-// ── 파생 합계 — payments 배열이 지출의 유일한 원본 ─────────────
+// ── 파생 합계·상태·정산 계산 — js/weddingCalc.js (순수 함수) ──
+export {
+  itemSpent, paymentSettled, itemSettled, weddingTotals,
+  itemStatus, autoItemStatus, settleSummary, settleText, settleShare
+} from "./weddingCalc.js";
 
-export function itemSpent(item) {
-  return (item.payments ?? []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+// ── 다른 곳에서 정리한 자료 가져오기 (js/weddingImport.js, weddingImportModal.js) ──
+
+// 지금 서버에 있는 결혼 데이터 전체 — 가져올 자료와 대조하는 용도. state를 건드리지 않고,
+// 읽지 못하면 던진다(모르는 채로 쓰면 중복이 생긴다).
+export async function readWeddingAll() {
+  const [items, tasks, vendors, events, cfg] = await Promise.all([
+    getDocs(collection(db, "wedding_items")),
+    getDocs(collection(db, "wedding_tasks")),
+    getDocs(collection(db, "wedding_vendors")),
+    getDocs(collection(db, "wedding_events")),
+    getDoc(doc(db, "settings", "wedding")),
+  ]);
+  const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  return {
+    items: rows(items), tasks: rows(tasks), vendors: rows(vendors), events: rows(events),
+    config: cfg.exists() ? cfg.data() : null,
+  };
 }
 
-// 결제 한 건의 정산된 금액 — settledAmount(부분 정산)가 원본이며,
-// 그 필드가 없는 과거 기록은 settled 체크(true = 전액)로 해석. 결제 금액을 넘지 않게 클램프.
-export function paymentSettled(p) {
-  const amount = Number(p.amount) || 0;
-  const raw = p.settledAmount ?? (p.settled ? amount : 0);
-  return Math.max(0, Math.min(amount, Number(raw) || 0));
-}
-
-// 정산된 결제 금액 합 — 항목 모달에서 결제별로 입력한 정산 금액
-export function itemSettled(item) {
-  return (item.payments ?? []).reduce((s, p) => s + paymentSettled(p), 0);
-}
-
-export function weddingTotals(items) {
-  const totals = { planned: 0, spent: 0, byPayer: {} };
-  for (const it of items) {
-    const spent = itemSpent(it);
-    totals.planned += Number(it.planned) || 0;
-    totals.spent   += spent;
-    const key = it.payer ?? "both";
-    totals.byPayer[key] = (totals.byPayer[key] ?? 0) + spent;
+// 가져오기 실행 — ops: [{ col, id, data, merge? }]. 한 번의 batch라 전부 쓰이거나 전부 안 쓰인다.
+// 새 문서만 만든다(호출부가 직전에 다시 읽어 이미 있는 ID를 뺀다). merge는 settings/wedding에 빈 필드를 채울 때만.
+export async function writeWeddingImport(ops) {
+  if (!ops.length) return;
+  const batch = writeBatch(db);
+  for (const op of ops) {
+    if (op.merge) batch.set(doc(db, op.col, op.id), op.data, { merge: true });
+    else          batch.set(doc(db, op.col, op.id), op.data);
   }
-  return totals;
+  await batch.commit();
 }

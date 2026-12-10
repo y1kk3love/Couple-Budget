@@ -4,11 +4,11 @@
 // ================================================================
 
 import state from "../state.js";
-import { fmtMoney, fmtMoneyShort, escapeHtml, ownerName, emptyStateHTML, showToast, hasUnsavedInput, icon } from "../utils.js";
-import { getWeddingCategory } from "../constants.js";
+import { fmtMoney, fmtMoneyShort, escapeHtml, ownerName, emptyStateHTML, showToast, hasUnsavedInput, icon, todayStr } from "../utils.js";
+import { getWeddingCategory, WEDDING_CATEGORIES, WEDDING_STATUSES } from "../constants.js";
 import {
   fetchWeddingConfig, fetchWeddingItems, fetchWeddingTasks, fetchWeddingVendors,
-  fetchWeddingEvents, itemSpent, itemSettled, weddingTotals,
+  fetchWeddingEvents, itemSpent, itemSettled, weddingTotals, itemStatus,
   saveWeddingItemOrders
 } from "../weddingDb.js";
 import {
@@ -16,14 +16,19 @@ import {
   openWeddingTaskModal, openWeddingVendorModal
 } from "../modals/weddingModal.js";
 import { refreshAddButton } from "../app.js";
-import { rollNumber, animateWidth, captureLayout, playLayout, setupDragReorder } from "../motion.js";
+import { rollNumber, animateWidth, captureLayout, playLayout, setupDragReorder, animateNextRender } from "../motion.js";
 import { renderChecklistSegment } from "./weddingChecklist.js";
 import { renderVendorsSegment } from "./weddingVendors.js";
 import { renderEventsSegment } from "./weddingEvents.js";
 import { renderMemoSegment } from "./weddingMemo.js";
+import { renderSettleSegment } from "./weddingSettle.js";
 
 // 현재 세그먼트 — 재렌더·뷰 전환에도 유지 (모듈 레벨 UI 상태 패턴)
-let segment = "budget"; // "budget" | "events" | "checklist" | "vendors" | "memo"
+let segment = "budget"; // "budget" | "settle" | "events" | "checklist" | "vendors" | "memo"
+// 예산 세그먼트 보기 방식 — null이면 항목 수로 정한다 (많으면 분류별). 직접 고르면 그 값을 따른다
+let budgetMode   = null; // null | "order" | "category"
+let statusFilter = "";   // "" = 전체, 아니면 진행 상태 이름
+const MANY_ITEMS = 12;
 let loaded  = false;    // 최초 로드 완료 여부 — 전에는 이것만 있어 페이지를 새로 열기 전까지 다시 읽지 않았다
 let stale   = false;    // 탭에 다시 들어왔음 — 캐시로 먼저 그리고 뒤에서 새로 읽는다
 
@@ -33,12 +38,13 @@ export function markWeddingStale() { stale = true; }
 
 const SEGMENTS = [
   { id: "budget",    label: "예산" },
+  { id: "settle",    label: "정산" },
   { id: "events",    label: "일정" },
   { id: "checklist", label: "체크리스트" },
   { id: "vendors",   label: "업체" },
   { id: "memo",      label: "메모" },
 ];
-const ENABLED = new Set(["budget", "events", "checklist", "vendors", "memo"]);
+const ENABLED = new Set(["budget", "settle", "events", "checklist", "vendors", "memo"]);
 
 // 외부(메인 화면 배너)에서 특정 세그먼트를 열도록 지정할 때 사용
 export function setWeddingSegment(seg) {
@@ -49,7 +55,8 @@ export function setWeddingSegment(seg) {
 // 예전에는 결혼 탭에서도 가계부 거래 입력창이 열렸다. app.js가 라벨과 클릭 동작에 쓴다.
 export function weddingAddAction() {
   switch (segment) {
-    case "budget":    return { label: "예산 항목 추가", run: () => openWeddingItemModal(null) };
+    case "budget":
+    case "settle":    return { label: "예산 항목 추가", run: () => openWeddingItemModal(null) }; // 결제는 예산 항목 안에 적는다
     case "events":    return { label: "일정 추가",      run: () => openWeddingEventModal(null) };
     case "checklist": return { label: "할 일 추가",     run: () => openWeddingTaskModal(null) };
     case "vendors":   return { label: "업체 추가",      run: () => openWeddingVendorModal(null) };
@@ -138,6 +145,8 @@ function renderHeader() {
 
   const { label, pretty } = dDayInfo(cfg.date);
   const totals = weddingTotals(state.wedding.items);
+  // 예식 시간·장소 (설정에 있을 때만)
+  const when = [cfg.time, cfg.place].filter(Boolean).map(escapeHtml).join(" · ");
 
   // 총예산 = 예산 항목들의 계획 금액 합 (별도 저장값 아님 — 목록과 항상 일치)
   // 진행 바 색 규칙은 기존 예산 카드와 동일: 80% 경고, 초과 빨강
@@ -174,8 +183,9 @@ function renderHeader() {
       ${sheetLink}
       <span class="wd-header-edit" aria-hidden="true">설정 ›</span>
       <div class="wd-dday">${label}</div>
-      <div class="wd-date">${pretty}</div>
+      <div class="wd-date">${pretty}${when ? ` ${when}` : ""}</div>
       ${budgetLine}
+      ${totals.excludedPlanned > 0 ? `<div class="wd-excluded-line">따로 계산하는 항목 ${fmtMoney(totals.excludedPlanned)}원은 총예산에 넣지 않았어요</div>` : ""}
       ${payerSum ? `<div class="wd-payer-sum">${payerSum}</div>` : ""}
     </div>`;
 }
@@ -198,6 +208,7 @@ function renderSegmentBody(body) {
   }
   switch (segment) {
     case "budget":    body.innerHTML = renderBudgetSegment(); break;
+    case "settle":    renderSettleSegment(body); break;
     case "checklist": renderChecklistSegment(body); break;
     case "vendors":   renderVendorsSegment(body); break;
     case "events":    renderEventsSegment(body); break;
@@ -208,52 +219,116 @@ function renderSegmentBody(body) {
 
 // ── 예산 세그먼트 ─────────────────────────────────────────────
 
-function renderBudgetSegment() {
-  const items = state.wedding.items;
+// 진행 상태 → 꼬리표 색 (기존 .tag 색을 그대로 쓴다)
+const STATUS_TAG = { "미정": "skipped", "계약예정": "variable", "계약완료": "fixed", "진행중": "fixed", "결제완료": "applied", "최종완료": "applied" };
 
-  const rows = items.map(it => {
-    const cat       = getWeddingCategory(it.category);
-    const spent     = itemSpent(it);
-    const settled   = itemSettled(it);
-    const unsettled = spent - settled;
-    const pctSpent   = it.planned > 0 ? Math.min(100, Math.round(spent / it.planned * 100)) : 0;
-    const pctSettled = it.planned > 0 ? Math.min(100, Math.round(settled / it.planned * 100)) : 0;
-    const over  = it.planned > 0 && spent > it.planned;
-    const color = over ? "var(--expense)" : cat.color;
-    const payer = it.payer === "both" ? "공동" : ownerName(it.payer);
-    // 한 행 안의 금액은 모두 같은 형식(1,000,000원)으로 — 예전에는 전체·축약(100만) 표기가 섞였다.
-    // 카테고리 이름은 항목 이름과 다를 때만 붙인다 ("예식장 · 예식장" 반복 방지)
-    const catMeta = cat.name !== it.name ? ` · ${escapeHtml(cat.name)}` : "";
-    // 정산 줄: 전액 정산이면 '정산 완료', 아니면 정산된 금액(있을 때만)과 미정산 금액
-    let settleLine = "";
-    if (spent > 0 && unsettled <= 0) {
-      settleLine = `<span class="wd-settled">정산 완료</span>`;
-    } else if (spent > 0) {
-      settleLine = [
-        settled > 0 ? `<span class="wd-settled">정산 ${fmtMoney(settled)}원</span>` : "",
-        `<span class="wd-unsettled">미정산 ${fmtMoney(unsettled)}원</span>`,
-      ].filter(Boolean).join(" · ");
-    }
-    // 오른쪽 숫자: 계획 대비 사용률 (지출액은 메타 줄에 이미 있어 반복하지 않는다)
-    const usedPct = it.planned > 0 ? Math.round(spent / it.planned * 100) : null;
-    const pctCls  = over ? "over" : spent === 0 ? "zero" : "";
-    // 그래프 두 겹: 채운 색 = 정산 완료, 빗금 = 아직 미정산인 지출
-    return `
+const budgetView = () => budgetMode ?? (state.wedding.items.length > MANY_ITEMS ? "category" : "order");
+
+// 이 항목에 연결된 다가오는 일정 중 가장 가까운 것
+function nextEventOf(itemId, today) {
+  return state.wedding.events.find(e => e.itemId === itemId && e.date >= today) ?? null; // events는 날짜순
+}
+
+function renderBudgetRow(it, { drag, today }) {
+  const cat       = getWeddingCategory(it.category);
+  const spent     = itemSpent(it);
+  const settled   = itemSettled(it);
+  const unsettled = spent - settled;
+  const pctSpent   = it.planned > 0 ? Math.min(100, Math.round(spent / it.planned * 100)) : 0;
+  const pctSettled = it.planned > 0 ? Math.min(100, Math.round(settled / it.planned * 100)) : 0;
+  const over  = it.planned > 0 && spent > it.planned;
+  const color = over ? "var(--expense)" : cat.color;
+  const payer = it.payer === "both" ? "공동" : ownerName(it.payer);
+  const status = itemStatus(it);
+  // 한 행 안의 금액은 모두 같은 형식(1,000,000원)으로 — 예전에는 전체·축약(100만) 표기가 섞였다.
+  // 카테고리 이름은 항목 이름과 다를 때만 붙인다 ("예식장 · 예식장" 반복 방지)
+  const catMeta = cat.name !== it.name ? ` · ${escapeHtml(cat.name)}` : "";
+  // 정산 줄: 전액 정산이면 '정산 완료', 아니면 정산된 금액(있을 때만)과 미정산 금액
+  let settleLine = "";
+  if (it.excludeSettle) {
+    settleLine = "";
+  } else if (spent > 0 && unsettled <= 0) {
+    settleLine = `<span class="wd-settled">정산 완료</span>`;
+  } else if (spent > 0) {
+    settleLine = [
+      settled > 0 ? `<span class="wd-settled">정산 ${fmtMoney(settled)}원</span>` : "",
+      `<span class="wd-unsettled">미정산 ${fmtMoney(unsettled)}원</span>`,
+    ].filter(Boolean).join(" · ");
+  }
+  // 업체·메모·다음 일정 — 있을 때만 한 줄
+  const next = nextEventOf(it.id, today);
+  const nextTxt = next ? `${Number(next.date.slice(5, 7))}/${Number(next.date.slice(8))} ${next.title}` : "";
+  const info = [it.vendor, it.memo].filter(Boolean).map(escapeHtml).join(" · ");
+  const infoLine = info || nextTxt
+    ? `<div class="fixed-meta wd-item-info">${info}${info && nextTxt ? " · " : ""}${nextTxt ? `<span class="wd-item-next">${icon("calendar", 12)}${escapeHtml(nextTxt)}</span>` : ""}</div>`
+    : "";
+  // 오른쪽 숫자: 계획 대비 사용률 (지출액은 메타 줄에 이미 있어 반복하지 않는다)
+  const usedPct = it.planned > 0 ? Math.round(spent / it.planned * 100) : null;
+  const pctCls  = over ? "over" : spent === 0 ? "zero" : "";
+  // 그래프 두 겹: 채운 색 = 정산 완료, 빗금 = 아직 미정산인 지출
+  return `
       <div class="fixed-item" data-wd-item="${escapeHtml(it.id)}" data-flip-key="${escapeHtml(it.id)}" role="button" tabindex="0">
-        <span class="pe-drag wd-item-drag" title="드래그로 순서 변경">⠿</span>
+        ${drag ? `<span class="pe-drag wd-item-drag" title="드래그로 순서 변경">⠿</span>` : ""}
         <div class="fixed-cat-dot" style="background:${cat.color}"></div>
         <div class="fixed-info">
-          <div class="fixed-name">${escapeHtml(it.name)} <span class="tag ${it.payer === "both" ? "fixed" : "variable"}">${escapeHtml(payer)}</span></div>
+          <div class="fixed-name">${escapeHtml(it.name)} <span class="tag ${it.payer === "both" ? "fixed" : "variable"}">${escapeHtml(payer)}</span><span class="tag ${STATUS_TAG[status]}">${status}</span>${it.excludeSettle ? `<span class="tag skipped">따로 계산</span>` : ""}</div>
           <div class="wd-item-plan">${fmtMoney(spent)}원 / ${fmtMoney(it.planned ?? 0)}원${catMeta}</div>
           <div class="pbar wd-pbar-layered" style="margin-top:5px" title="채운 색: 정산 완료 · 빗금: 미정산">
             <div class="pfill wd-fill-spent" style="width:${pctSpent}%;background:${color}"></div>
             <div class="pfill" style="width:${pctSettled}%;background:${color}"></div>
           </div>
           ${settleLine ? `<div class="wd-settle-line">${settleLine}</div>` : ""}
+          ${infoLine}
         </div>
         <div class="wd-item-pct ${pctCls}" title="계획 대비 사용">${usedPct == null ? "" : `${usedPct}%`}</div>
       </div>`;
-  }).join("");
+}
+
+function renderBudgetSegment() {
+  const items = state.wedding.items;
+  const today = todayStr();
+  const mode  = budgetView();
+
+  // 진행 상태별 개수 — 누르면 그 상태만 본다. 지금 고른 상태의 항목이 없어지면 전체로 돌아간다
+  const counts = Object.fromEntries(WEDDING_STATUSES.map(st => [st, 0]));
+  for (const it of items) counts[itemStatus(it)]++;
+  if (statusFilter && !counts[statusFilter]) statusFilter = "";
+  const shown = statusFilter ? items.filter(it => itemStatus(it) === statusFilter) : items;
+
+  const toolbar = items.length ? `
+    <div class="sort-bar wd-budget-bar">
+      <div class="sort-keys" role="group" aria-label="진행 상태로 보기">
+        <button class="sort-key-btn ${statusFilter === "" ? "active" : ""}" data-wd-status="" aria-pressed="${statusFilter === ""}">전체 ${items.length}</button>
+        ${WEDDING_STATUSES.filter(st => counts[st]).map(st => `
+          <button class="sort-key-btn ${statusFilter === st ? "active" : ""}" data-wd-status="${st}" aria-pressed="${statusFilter === st}">${st} ${counts[st]}</button>`).join("")}
+      </div>
+      <div class="scope-toggle" id="wdBudgetMode">
+        <button class="scope-btn ${mode === "category" ? "active" : ""}" data-wd-mode="category" aria-pressed="${mode === "category"}">분류별</button>
+        <button class="scope-btn ${mode === "order" ? "active" : ""}" data-wd-mode="order" aria-pressed="${mode === "order"}">순서대로</button>
+      </div>
+    </div>` : "";
+
+  // 드래그 정렬은 전체를 순서대로 볼 때만 — 일부만 보이는 상태에서 순서를 다시 매기면 안 보이는 항목과 번호가 겹친다
+  const drag = mode === "order" && !statusFilter;
+  let body;
+  if (mode === "category") {
+    // 분류 정의 순서대로, 목록에 없는 분류 값은 뒤에
+    const catIds = [...new Set([...WEDDING_CATEGORIES.map(c => c.id), ...shown.map(it => it.category)])];
+    body = catIds.map(id => {
+      const list = shown.filter(it => it.category === id);
+      if (!list.length) return "";
+      const cat     = getWeddingCategory(id);
+      const planned = list.reduce((sum, it) => sum + (Number(it.planned) || 0), 0);
+      const spent   = list.reduce((sum, it) => sum + itemSpent(it), 0);
+      return `
+        <div class="list-group wd-cat-group" data-flip-key="wdcat/${escapeHtml(id)}">
+          <div class="list-date-header"><span>${escapeHtml(cat.name)} <span class="wd-cat-count">${list.length}</span></span><span class="date-total">${fmtMoney(spent)}원 / ${fmtMoney(planned)}원</span></div>
+          ${list.map(it => renderBudgetRow(it, { drag: false, today })).join("")}
+        </div>`;
+    }).join("");
+  } else {
+    body = shown.map(it => renderBudgetRow(it, { drag, today })).join("");
+  }
 
   const empty = items.length ? "" : emptyStateHTML("아직 예산 항목이 없어요", "wallet");
   // 막대 읽는 법 — 예전에는 마우스를 올려야 보이는 설명(title)뿐이라 폰에서는 빗금의 뜻을 알 수 없었다
@@ -261,9 +336,10 @@ function renderBudgetSegment() {
     ? `<div class="wd-legend" aria-hidden="true"><span><i class="solid"></i>정산 완료</span><span><i class="hatch"></i>아직 정산 안 함</span></div>`
     : "";
   return `
+    ${toolbar}
     ${legend}
     <div class="fixed-list">
-      ${rows}${empty}
+      ${body}${empty}
       <button class="add-fixed-btn" id="wdItemAddBtn">+ 예산 항목 추가</button>
     </div>`;
 }
@@ -283,6 +359,22 @@ function bindEvents(container) {
     })
   );
 
+  // 예산: 진행 상태로 걸러 보기, 분류별/순서대로
+  container.querySelectorAll("[data-wd-status]").forEach(b =>
+    b.addEventListener("click", () => {
+      statusFilter = b.dataset.wdStatus;
+      animateNextRender();
+      renderWeddingView();
+    })
+  );
+  container.querySelectorAll("[data-wd-mode]").forEach(b =>
+    b.addEventListener("click", () => {
+      if (b.dataset.wdMode === budgetView()) return;
+      budgetMode = b.dataset.wdMode;
+      renderWeddingView();
+    })
+  );
+
   container.querySelector("#wdItemAddBtn")?.addEventListener("click", () => openWeddingItemModal(null));
   container.querySelectorAll("[data-wd-item]").forEach(el =>
     el.addEventListener("click", () => {
@@ -297,7 +389,7 @@ function bindEvents(container) {
 // 예산안 편집 행과 같은 함수). 놓으면 바뀐 order만 저장한다.
 function bindItemDrag(container) {
   const list = container.querySelector(".fixed-list");
-  if (!list) return;
+  if (!list || !list.querySelector(".wd-item-drag")) return; // 분류별·상태별 보기에서는 순서를 바꾸지 않는다
 
   setupDragReorder(list, {
     rowSelector: "[data-wd-item]",

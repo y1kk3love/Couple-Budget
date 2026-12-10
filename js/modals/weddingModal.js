@@ -5,17 +5,21 @@
 import state from "../state.js";
 import { openOverlay, closeOverlay, animateNextRender, markOverlayDirty } from "../motion.js";
 import { showToast, showConfirm, setupAmountPresets, escapeHtml, fmtMoney, todayStr, ownerName, runWrite } from "../utils.js";
-import { WEDDING_CATEGORIES, WEDDING_PERIODS, getWeddingCategory } from "../constants.js";
+import { WEDDING_CATEGORIES, WEDDING_PERIODS, WEDDING_STATUSES, getWeddingCategory } from "../constants.js";
 import {
   saveWeddingConfig, saveWeddingItem, deleteWeddingItem, fetchWeddingItems,
   saveWeddingTask, deleteWeddingTask, fetchWeddingTasks,
   saveWeddingVendor, deleteWeddingVendor, fetchWeddingVendors,
-  saveWeddingEvent, deleteWeddingEvent, fetchWeddingEvents, paymentSettled, readWeddingItem
+  saveWeddingEvent, deleteWeddingEvent, fetchWeddingEvents, paymentSettled, readWeddingItem, autoItemStatus
 } from "../weddingDb.js";
+import { openWeddingImportModal } from "./weddingImportModal.js";
 import { renderWeddingView } from "../views/wedding.js";
 import { ALLOWED_EMAILS } from "../../firebase.js";
 
 let editingItemId   = null;
+let editingItem     = null; // 연 시점의 항목 — 새로 생긴 선택 필드(업체·상태·정산 제외)를 원래 없던 문서에 빈 값으로 쓰지 않기 위해
+let editingVendor   = null;
+let editingEvent    = null;
 let editingTaskId   = null;
 let editingVendorId = null;
 let editingVendorStatus = "candidate";
@@ -26,7 +30,7 @@ let draftPayments = []; // 편집 중 결제 내역 — 저장 시 통째로 기
 let baseItemSig = null;
 
 // 충돌 판단에 쓰는 필드 (order는 드래그 정렬로 바뀌지만 이 모달이 쓰지 않으므로 제외)
-const ITEM_SIG_FIELDS = ["name", "category", "planned", "payer", "memo", "payments", "vendorId"];
+const ITEM_SIG_FIELDS = ["name", "category", "planned", "payer", "memo", "payments", "vendorId", "vendor", "status", "excludeSettle"];
 // 키 순서와 무관한 비교를 위해 객체 키를 정렬해 직렬화
 const stable = v => Array.isArray(v) ? v.map(stable)
   : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])]))
@@ -35,11 +39,28 @@ const itemSig = it => JSON.stringify(ITEM_SIG_FIELDS.map(k => stable(it?.[k] ?? 
 
 const PAY_LABELS = ["계약금", "중도금", "잔금"];
 
+// 선택 필드를 저장 데이터에 넣는다 — 값이 있거나, 원래 문서에 그 필드가 있었을 때만.
+// (비어 있는 새 필드를 기존 문서마다 덧붙이지 않는다)
+function putOptional(data, key, value, orig) {
+  const empty = value === "" || value === false || value == null;
+  if (!empty) data[key] = value;
+  else if (orig && key in orig) data[key] = value === false ? false : (value ?? "");
+}
+
+// 목록에 없는 분류 값(예전 값·직접 넣은 값)을 가진 문서를 열었을 때 그 값이 저장하며 사라지지 않게 선택지로 남긴다
+function categoryOptions(selected) {
+  const known = WEDDING_CATEGORIES.some(c => c.id === selected);
+  const extra = selected && !known ? `<option value="${escapeHtml(selected)}">${escapeHtml(selected)}</option>` : "";
+  return WEDDING_CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join("") + extra;
+}
+
 // ── 설정 모달 ─────────────────────────────────────────────────
 
 export function openWeddingSettingsModal() {
   const cfg = state.wedding.config ?? {};
   document.getElementById("wdDate").value     = cfg.date ?? "";
+  document.getElementById("wdTime").value     = cfg.time ?? "";
+  document.getElementById("wdPlace").value    = cfg.place ?? "";
   document.getElementById("wdSheetUrl").value = cfg.sheetUrl ?? "";
   openOverlay(document.getElementById("weddingSettingsModal"));
 }
@@ -52,6 +73,7 @@ function closeSettings() {
 
 export function openWeddingItemModal(item) {
   editingItemId = item?.id ?? null;
+  editingItem   = item ?? null;
   baseItemSig   = item ? itemSig(item) : null;
   // 과거 기록(settled 체크만 있는 결제)도 settledAmount 형태로 정규화해서 편집·저장
   draftPayments = (item?.payments ?? []).map(p => withSettled({ ...p }, paymentSettled(p)));
@@ -64,6 +86,13 @@ export function openWeddingItemModal(item) {
   document.getElementById("wdItemPlanned").value = item?.planned || "";
   populatePayerSelect(item?.payer ?? "both");
   document.getElementById("wdItemMemo").value    = item?.memo ?? "";
+  document.getElementById("wdItemVendor").value  = item?.vendor ?? "";
+  document.getElementById("wdItemExclude").checked = !!item?.excludeSettle;
+  // 진행 상태 — "자동"은 결제 내역으로 정해지는 값(괄호 안)을 따른다
+  const st = document.getElementById("wdItemStatus");
+  st.innerHTML = `<option value="">자동 (지금: ${escapeHtml(item ? autoItemStatus(item) : "미정")})</option>`
+    + WEDDING_STATUSES.map(x => `<option value="${x}">${x}</option>`).join("");
+  st.value = WEDDING_STATUSES.includes(item?.status) ? item.status : "";
   renderPayments();
   openOverlay(document.getElementById("weddingItemModal"));
 }
@@ -74,9 +103,7 @@ function closeItem() {
 
 function populateCategorySelect(selected) {
   const sel = document.getElementById("wdItemCategory");
-  sel.innerHTML = WEDDING_CATEGORIES
-    .map(c => `<option value="${c.id}">${c.name}</option>`)
-    .join("");
+  sel.innerHTML = categoryOptions(selected);
   sel.value = selected ?? WEDDING_CATEGORIES[0].id;
 }
 
@@ -118,6 +145,7 @@ function closeTask() {
 
 export function openWeddingVendorModal(vendor) {
   editingVendorId     = vendor?.id ?? null;
+  editingVendor       = vendor ?? null;
   editingVendorStatus = vendor?.status ?? "candidate";
 
   document.getElementById("wdVendorModalTitle").textContent = vendor ? "업체 수정" : "업체 추가";
@@ -127,9 +155,14 @@ export function openWeddingVendorModal(vendor) {
   document.getElementById("wdVendorId").value = vendor?.id ?? "";
 
   const sel = document.getElementById("wdVendorCategory");
-  sel.innerHTML = WEDDING_CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+  sel.innerHTML = categoryOptions(vendor?.category);
   sel.value = vendor?.category ?? WEDDING_CATEGORIES[0].id;
 
+  // 비교 묶음 — 이미 쓰는 묶음 이름을 추천
+  const groups = [...new Set(state.wedding.vendors.map(v => (v.group ?? "").trim()).filter(Boolean))];
+  document.getElementById("wdVendorGroupList").innerHTML = groups.map(g => `<option value="${escapeHtml(g)}">`).join("");
+  document.getElementById("wdVendorGroup").value   = vendor?.group ?? "";
+  document.getElementById("wdVendorUrl").value     = vendor?.url ?? "";
   document.getElementById("wdVendorName").value    = vendor?.name ?? "";
   document.getElementById("wdVendorPrice").value   = vendor?.price || "";
   document.getElementById("wdVendorContact").value = vendor?.contact ?? "";
@@ -143,13 +176,23 @@ function closeVendor() {
 
 // 모달 입력값을 업체 데이터로 수집
 function readVendorForm() {
-  return {
+  const data = {
     category: document.getElementById("wdVendorCategory").value,
     name:     document.getElementById("wdVendorName").value.trim(),
     price:    parseInt(document.getElementById("wdVendorPrice").value) || 0,
     contact:  document.getElementById("wdVendorContact").value.trim(),
     memo:     document.getElementById("wdVendorMemo").value,
   };
+  putOptional(data, "group", document.getElementById("wdVendorGroup").value.trim(), editingVendor);
+  putOptional(data, "url",   document.getElementById("wdVendorUrl").value.trim(),   editingVendor);
+  return data;
+}
+// 링크는 http(s)만 (javascript: 등 차단). 문제가 있으면 안내하고 false
+function vendorUrlOk() {
+  const url = document.getElementById("wdVendorUrl").value.trim();
+  if (!url || /^https?:\/\//.test(url)) return true;
+  showToast("링크는 http:// 또는 https:// 로 시작해야 해요");
+  return false;
 }
 
 // ── 일정 모달 ─────────────────────────────────────────────────
@@ -157,6 +200,13 @@ function readVendorForm() {
 // prefillDate: 미니 달력에서 날짜를 눌러 추가할 때 미리 채울 날짜
 export function openWeddingEventModal(event, prefillDate = null) {
   editingEventId = event?.id ?? null;
+  editingEvent   = event ?? null;
+
+  // 연결할 예산 항목 — 일정 줄과 예산 줄에 서로가 보인다
+  const linkSel = document.getElementById("wdEventItem");
+  linkSel.innerHTML = `<option value="">연결 안 함</option>` + state.wedding.items
+    .map(it => `<option value="${escapeHtml(it.id)}">${escapeHtml(it.name)}</option>`).join("");
+  linkSel.value = event?.itemId ?? "";
 
   document.getElementById("wdEventModalTitle").textContent = event ? "일정 수정" : "일정 추가";
   document.getElementById("wdEventDelete").classList.toggle("hidden", !event);
@@ -192,7 +242,7 @@ function renderPayments() {
       <span class="wd-pay-date">${escapeHtml(p.date ?? "")}</span>
       <span class="wd-pay-amt">${fmtMoney(p.amount)}원</span>
       <button type="button" class="wd-pay-del" data-pay-i="${i}" title="삭제">&times;</button>
-      <div class="wd-pay-settle" title="상대에게 돌려받은(정산된) 금액을 입력하세요">
+      <div class="wd-pay-settle" title="이 결제 금액 중 정산이 끝난 금액을 입력하세요">
         <span class="wd-pay-settle-lbl">정산</span>
         <input type="number" inputmode="numeric" class="wd-pay-settle-amt" data-settle-i="${i}" min="0" max="${escapeHtml(p.amount || 0)}" step="1"
                placeholder="0" value="${escapeHtml(settledAmt || "")}" aria-label="정산 금액" />
@@ -204,7 +254,7 @@ function renderPayments() {
   }).join("");
 
   box.innerHTML = `
-    ${rows ? `<p class="field-hint">정산: 이 결제 중 상대에게 돌려받은(정산이 끝난) 금액</p>${rows}` : `<p class="wd-empty-note">아직 결제 내역이 없어요</p>`}
+    ${rows ? `<p class="field-hint">정산: 이 결제 금액 중 정산이 끝난 금액 (다 끝났으면 전액)</p>${rows}` : `<p class="wd-empty-note">아직 결제 내역이 없어요</p>`}
     <div class="wd-pay-presets">
       ${PAY_LABELS.map(l => `<button type="button" class="preset-btn" data-pay-label="${l}">+ ${l}</button>`).join("")}
       <button type="button" class="preset-btn" data-pay-label="">+ 직접 입력</button>
@@ -313,6 +363,12 @@ export function setupWeddingModals() {
     if (e.target.id === "weddingEventModal") closeEvent();
   });
 
+  // 자료 가져오기 — 설정 창을 닫고 가져오기 창을 연다
+  document.getElementById("wdImportOpen").addEventListener("click", () => {
+    closeSettings();
+    openWeddingImportModal();
+  });
+
   // 설정 저장 — 쓰기 성공 후에만 닫는다
   // (총예산은 예산 항목 계획 합계로 파생되므로 여기서는 날짜만 저장)
   document.getElementById("wdSettingsSave").addEventListener("click", async e => {
@@ -326,7 +382,15 @@ export function setupWeddingModals() {
       return;
     }
 
-    if (!(await runWrite(e.currentTarget, () => saveWeddingConfig({ date, sheetUrl: sheetUrl || null })))) return;
+    // 시간·장소는 바뀐 경우에만 쓴다 (비어 있는 새 필드를 덧붙이지 않는다)
+    const cfg  = state.wedding.config ?? {};
+    const data = { date, sheetUrl: sheetUrl || null };
+    const time  = document.getElementById("wdTime").value;
+    const place = document.getElementById("wdPlace").value.trim();
+    if (time  !== (cfg.time  ?? "")) data.time  = time  || null;
+    if (place !== (cfg.place ?? "")) data.place = place || null;
+
+    if (!(await runWrite(e.currentTarget, () => saveWeddingConfig(data)))) return;
     closeSettings();
     showToast("저장되었습니다");
     renderWeddingView();
@@ -349,6 +413,9 @@ export function setupWeddingModals() {
       memo:     document.getElementById("wdItemMemo").value,
       payments: draftPayments,
     };
+    putOptional(data, "vendor", document.getElementById("wdItemVendor").value.trim(), editingItem);
+    putOptional(data, "status", document.getElementById("wdItemStatus").value, editingItem);
+    putOptional(data, "excludeSettle", document.getElementById("wdItemExclude").checked, editingItem);
     if (!editingItemId) {
       data.order    = state.wedding.items.length;
       data.vendorId = null;
@@ -428,6 +495,7 @@ export function setupWeddingModals() {
   document.getElementById("wdVendorSave").addEventListener("click", async e => {
     const data = readVendorForm();
     if (!data.name) { showToast("업체명을 입력하세요"); return; }
+    if (!vendorUrlOk()) return;
     if (!editingVendorId) data.status = "candidate";
 
     if (!(await runWrite(e.currentTarget, () => saveWeddingVendor(data, editingVendorId)))) return;
@@ -457,6 +525,7 @@ export function setupWeddingModals() {
     if (!editingVendorId) return;
     const v = readVendorForm();
     if (!v.name) { showToast("업체명을 입력하세요"); return; }
+    if (!vendorUrlOk()) return;
     if (!(await showConfirm(`'${v.name}'을(를) 확정 업체로 표시할까요?`, { confirmText: "확정", danger: false }))) return;
 
     const ok = await runWrite(btn, async () => {
@@ -501,6 +570,9 @@ export function setupWeddingModals() {
       time: document.getElementById("wdEventTime").value || null,
       memo: document.getElementById("wdEventMemo").value,
     };
+    const itemId = document.getElementById("wdEventItem").value;
+    if (itemId) data.itemId = itemId;
+    else if (editingEvent && "itemId" in editingEvent) data.itemId = null;
 
     if (!(await runWrite(e.currentTarget, () => saveWeddingEvent(data, editingEventId)))) return;
     closeEvent();
