@@ -1330,11 +1330,12 @@ a:focus-visible {
   transition: color calc(0.15s * var(--motion-scale)), transform calc(var(--dur-base) * var(--motion-scale)) var(--ease-spring);
 }
 .mob-tab.active { color: var(--accent); font-weight: 600; }
+/* 가운데 + 버튼 — 바 안에 들어가 다른 아이콘과 같은 높이에 놓인다.
+   예전에는 위로 8px 올라와(margin -8px) 바 윗선 밖으로 튀어나오고, 파란 그림자가 바로 위 내용에 번졌다 */
 .mob-tab.add-center {
   background: var(--accent-fill); border-radius: 50%;
-  width: 48px; height: 48px; padding: 0; margin: -8px auto 0;
+  width: 44px; height: 44px; padding: 0; margin: 0; place-self: center;
   color: #fff !important; flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(49,130,246,0.35);
 }
 .empty-state { text-align: center; padding: 4rem 1rem; color: var(--text-3); }
 .empty-state .empty-icon { display: block; margin-bottom: 12px; color: var(--text-3); line-height: 0; }
