@@ -25,6 +25,7 @@ import { renderWeddingView, setWeddingSegment, markWeddingStale, weddingAddActio
 import { resetMemoDraft } from "./views/weddingMemo.js";
 import { setupWeddingModals } from "./modals/weddingModal.js";
 import { setupWeddingImportModal } from "./modals/weddingImportModal.js";
+import { setupWeddingFileModal, resetWeddingFileUI } from "./modals/weddingFileModal.js";
 import { fetchWeddingEvents } from "./weddingDb.js";
 import { startSync } from "./sync.js";
 import { setupBackup } from "./backup.js";
@@ -74,6 +75,7 @@ export async function initApp() {
 export function resetSessionUI() {
   resetPlanEdit();
   resetMemoDraft();
+  resetWeddingFileUI(); // 고른 파일·열어 둔 서류를 놓아준다
   // 열린 모달은 각자의 닫기 버튼으로 닫아 모달별 정리 로직을 태운다 (확인 다이얼로그는 취소)
   document.querySelector(".confirm-overlay:not(.is-closing) .confirm-cancel")?.click();
   document.querySelectorAll(".modal-overlay:not(.hidden):not(.is-closing) .modal-close").forEach(b => b.click());
@@ -554,6 +556,7 @@ setupCsvModal();
 setupBudgetModal();
 setupWeddingModals();
 setupWeddingImportModal();
+setupWeddingFileModal();
 setupCategoryDetailModal();
 setupBackup();
 setupAmountHints(); // 금액 입력칸 아래 읽기 표시 (3,500만원)

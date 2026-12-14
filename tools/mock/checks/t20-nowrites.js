@@ -16,7 +16,7 @@ export default async function ({ first }) {
 
   for (const v of ["calendar", "list", "stats", "fixed", "plan", "wedding"]) { await __go(v); await __settle(); }
   // 결혼 세그먼트
-  for (const seg of ["budget", "settle", "events", "checklist", "vendors", "memo"]) {
+  for (const seg of ["budget", "settle", "events", "checklist", "vendors", "files", "memo"]) {
     document.querySelector(`#view-wedding .scope-btn[data-seg="${seg}"]`)?.click(); await __wait(200);
   }
   // 지난달 갔다가 돌아오기 (이미 지나간 달은 고정비가 반영돼 있어 새로 생길 것이 없다)

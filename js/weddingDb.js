@@ -7,10 +7,11 @@
 
 import { db } from "../firebase.js";
 import {
-  collection, doc, addDoc, updateDoc, deleteDoc, getDocs, getDoc, setDoc, writeBatch
+  collection, doc, addDoc, updateDoc, deleteDoc, getDocs, getDoc, setDoc, writeBatch, Bytes
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import state from "./state.js";
 import { WEDDING_PERIODS, WEDDING_CHECKLIST_TEMPLATE } from "./constants.js";
+import { checkFile, safeMime, splitBytes, joinBytes, chunkId, fileFromDoc, sortFiles } from "./weddingFileCalc.js";
 
 // ── 설정 (settings/wedding) ───────────────────────────────────
 
@@ -173,6 +174,89 @@ export async function saveWeddingEvent(data, id = null) {
 
 export async function deleteWeddingEvent(id) {
   await deleteDoc(doc(db, "wedding_events", id));
+}
+
+// ── 서류 — 계약서 사진·PDF (js/weddingFileCalc.js, views/weddingFiles.js) ──
+// 파일 전용 저장소(Firebase Storage)는 카드 등록이 필요한 요금제에서만 쓸 수 있어, 파일을 조각으로 나눠
+// Firestore 문서에 담는다. 보안 규칙을 고치지 않으려고 이미 허용돼 있는 두 곳을 쓴다:
+//  · 정보(이름·크기·조각 수…) → wedding_guests/file_<id>   (kind: "file"). 화면에서 내려간 하객 목록의 자리다 —
+//    거기 남아 있을 수 있는 예전 문서는 kind가 없어 서류로 읽히지 않고, 이 코드가 건드리지도 않는다.
+//  · 내용 조각              → settings/wfile_<fileId>_<n> (kind: "wfile", data: Bytes).
+//    settings는 budget·wedding 두 문서만 이름으로 읽고 컬렉션 전체를 읽는 곳이 없어서, 조각이 로그인·실시간
+//    동기화·백업 때 함께 내려받아지지 않는다. ⚠ settings 컬렉션 전체를 읽는 코드를 만들지 말 것.
+// 실시간 리스너는 두지 않는다 — 탭에 다시 들어올 때 목록을 새로 읽는다.
+
+const FILES_COL = "wedding_guests";
+const CHUNKS_COL = "settings";
+
+export async function fetchWeddingFiles() {
+  try {
+    const snap = await getDocs(collection(db, FILES_COL));
+    state.wedding.files = sortFiles(snap.docs.map(d => fileFromDoc(d.id, d.data())).filter(Boolean));
+  } catch (err) {
+    // 서류 칸만 비운다 — 이 컬렉션을 읽지 못해도 결혼 탭의 다른 칸은 그대로 쓴다
+    console.warn("서류 목록을 읽지 못했습니다", err?.code ?? err);
+    state.wedding.files = [];
+    state.wedding.filesError = err?.code || "unknown"; // 화면이 원인에 맞는 안내를 고른다
+    return;
+  }
+  state.wedding.filesError = false;
+}
+
+// 올리기 — 조각을 차례로 쓰고(문서 하나씩: 한 번의 요청은 10MiB까지), 마지막에 정보 문서를 쓴다.
+// 정보 문서가 있어야 목록에 보이므로, 도중에 실패한 파일은 보이지 않는다. 그때 이미 쓴 조각은 치운다.
+// onProgress(done, total): 조각 하나를 쓸 때마다.
+export async function uploadWeddingFile({ bytes, name, mime, itemId, memo, owner }, onProgress) {
+  const type = safeMime(mime, name);
+  const bad = checkFile({ size: bytes.length, type, name });
+  if (bad) throw new Error(bad);
+
+  const id = "file_" + doc(collection(db, FILES_COL)).id; // 새 ID — 기존 문서와 겹치지 않는다
+  const parts = splitBytes(bytes);
+  const written = [];
+  try {
+    for (let i = 0; i < parts.length; i++) {
+      const ref = doc(db, CHUNKS_COL, chunkId(id, i));
+      await setDoc(ref, { kind: "wfile", fileId: id, i, data: Bytes.fromUint8Array(parts[i]) });
+      written.push(ref);
+      onProgress?.(i + 1, parts.length);
+    }
+    const meta = { kind: "file", name, mime: type, size: bytes.length, chunks: parts.length, owner: owner ?? null, createdAt: new Date().toISOString() };
+    if (itemId) meta.itemId = itemId;
+    if (memo) meta.memo = memo;
+    await setDoc(doc(db, FILES_COL, id), meta);
+    return fileFromDoc(id, meta);
+  } catch (err) {
+    // 뒷정리는 기다리지 않는다 — 연결이 끊긴 상태면 삭제도 끝나지 않아 실패 안내가 뜨지 않는다
+    Promise.all(written.map(ref => deleteDoc(ref))).catch(() => { /* 남은 조각은 보이지 않고 자리만 차지한다 */ });
+    throw err;
+  }
+}
+
+// 내용 읽기 — 조각을 ID로 바로 읽어 순서대로 잇는다. 하나라도 없으면 깨진 파일을 주지 않고 실패한다.
+export async function readWeddingFileBytes(file) {
+  const snaps = await Promise.all(
+    Array.from({ length: file.chunks }, (_, i) => getDoc(doc(db, CHUNKS_COL, chunkId(file.id, i)))));
+  const parts = snaps.map(s => (s.exists() ? s.data().data : null));
+  if (parts.some(p => !p || typeof p.toUint8Array !== "function")) {
+    const err = new Error("파일 내용 일부를 찾지 못했어요");
+    err.code = "file-incomplete";
+    throw err;
+  }
+  return joinBytes(parts.map(p => p.toUint8Array()));
+}
+
+// 이름·연결 항목·메모 고치기 — 넘긴 필드만 바꾼다 (내용 조각과 올린 사람·날짜는 그대로)
+export async function updateWeddingFile(id, patch) {
+  await updateDoc(doc(db, FILES_COL, id), patch);
+}
+
+// 지우기 — 그 파일의 정보와 조각만, 한 번에(전부 지워지거나 전부 남는다)
+export async function deleteWeddingFile(file) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, FILES_COL, file.id));
+  for (let i = 0; i < file.chunks; i++) batch.delete(doc(db, CHUNKS_COL, chunkId(file.id, i)));
+  await batch.commit();
 }
 
 // ── 파생 합계·상태·정산 계산 — js/weddingCalc.js (순수 함수) ──

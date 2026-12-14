@@ -27,6 +27,7 @@ export async function buildBackup() {
     collections: {},
     settings: {},
     skipped: [], // 읽지 못한 컬렉션 (규칙에 없는 등) — 나머지는 그대로 담는다
+    notes: [],   // 이 파일에 담기지 않은 것
   };
   await Promise.all(COLLECTIONS.map(async name => {
     try {
@@ -37,6 +38,12 @@ export async function buildBackup() {
       backup.skipped.push(name);
     }
   }));
+  // 결혼 서류(계약서 사진·PDF)는 정보(wedding_guests의 kind: "file" 문서)만 담긴다. 내용 조각(settings/wfile_*)은
+  // 수십~수백 MB가 될 수 있어 읽지 않는다 — 백업 파일이 휴대폰에서 만들어지지 않으면 가계부까지 백업하지 못한다.
+  const fileDocs = Object.values(backup.collections.wedding_guests ?? {}).filter(d => d?.kind === "file");
+  if (fileDocs.length) {
+    backup.notes.push(`결혼 서류 ${fileDocs.length}개의 파일 내용은 이 백업에 없습니다 (이름·크기 등 정보만 있음). 원본 파일은 따로 보관하세요.`);
+  }
   await Promise.all(SETTINGS_DOCS.map(async id => {
     try {
       const snap = await getDoc(doc(db, "settings", id));
@@ -65,7 +72,7 @@ export async function downloadBackup(button) {
     const missing = backup.skipped.filter(n => n !== "wedding_guests"); // 쓰지 않는 컬렉션은 없어도 알리지 않는다
     showToast(missing.length
       ? `문서 ${count.toLocaleString("ko-KR")}개를 백업했어요 (읽지 못한 곳: ${missing.join(", ")})`
-      : `문서 ${count.toLocaleString("ko-KR")}개를 백업 파일로 저장했어요`);
+      : `문서 ${count.toLocaleString("ko-KR")}개를 백업 파일로 저장했어요${backup.notes.length ? " (결혼 서류의 파일 내용은 빠져 있어요)" : ""}`);
   } catch (err) {
     console.error("백업 실패:", err);
     showToast("백업하지 못했어요. 네트워크를 확인한 뒤 다시 시도해 주세요");

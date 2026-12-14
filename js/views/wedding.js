@@ -22,9 +22,12 @@ import { renderVendorsSegment } from "./weddingVendors.js";
 import { renderEventsSegment } from "./weddingEvents.js";
 import { renderMemoSegment } from "./weddingMemo.js";
 import { renderSettleSegment } from "./weddingSettle.js";
+import { renderFilesSegment } from "./weddingFiles.js";
+import { openWeddingFileModal } from "../modals/weddingFileModal.js";
+import { fetchWeddingFiles } from "../weddingDb.js";
 
 // 현재 세그먼트 — 재렌더·뷰 전환에도 유지 (모듈 레벨 UI 상태 패턴)
-let segment = "budget"; // "budget" | "settle" | "events" | "checklist" | "vendors" | "memo"
+let segment = "budget"; // "budget" | "settle" | "events" | "checklist" | "vendors" | "files" | "memo"
 // 예산 세그먼트 보기 방식 — null이면 항목 수로 정한다 (많으면 분류별). 직접 고르면 그 값을 따른다
 let budgetMode   = null; // null | "order" | "category"
 let statusFilter = "";   // "" = 전체, 아니면 진행 상태 이름
@@ -40,11 +43,12 @@ const SEGMENTS = [
   { id: "budget",    label: "예산" },
   { id: "settle",    label: "정산" },
   { id: "events",    label: "일정" },
-  { id: "checklist", label: "체크리스트" },
+  { id: "checklist", label: "체크리스트", short: "할 일" }, // short: 좁은 화면에서 쓰는 이름 (일곱 칸이 한 줄에 들어가게)
   { id: "vendors",   label: "업체" },
+  { id: "files",     label: "서류" },
   { id: "memo",      label: "메모" },
 ];
-const ENABLED = new Set(["budget", "settle", "events", "checklist", "vendors", "memo"]);
+const ENABLED = new Set(["budget", "settle", "events", "checklist", "vendors", "files", "memo"]);
 
 // 외부(메인 화면 배너)에서 특정 세그먼트를 열도록 지정할 때 사용
 export function setWeddingSegment(seg) {
@@ -60,6 +64,7 @@ export function weddingAddAction() {
     case "events":    return { label: "일정 추가",      run: () => openWeddingEventModal(null) };
     case "checklist": return { label: "할 일 추가",     run: () => openWeddingTaskModal(null) };
     case "vendors":   return { label: "업체 추가",      run: () => openWeddingVendorModal(null) };
+    case "files":     return { label: "서류 올리기",    run: () => openWeddingFileModal(null) };
     case "memo":      return { label: "메모 쓰기",      run: () => {
       const t = document.getElementById("wdMemoText");
       t?.scrollIntoView({ block: "center" });
@@ -127,6 +132,7 @@ async function ensureLoaded() {
   await Promise.all([
     fetchWeddingConfig(), fetchWeddingItems(), fetchWeddingTasks(),
     fetchWeddingVendors(), fetchWeddingEvents(),
+    fetchWeddingFiles(), // 서류는 정보만 (내용은 열 때 읽는다). 실패해도 다른 칸은 그대로 쓴다
   ]);
   loaded = true;
 }
@@ -195,8 +201,9 @@ function renderHeader() {
 function renderSegBar() {
   const btns = SEGMENTS.map(s => {
     const enabled = ENABLED.has(s.id);
-    return `<button class="scope-btn ${segment === s.id ? "active" : ""}" data-seg="${s.id}"
-      aria-pressed="${segment === s.id}" ${enabled ? "" : `disabled title="준비 중"`}>${s.label}</button>`;
+    return `<button class="scope-btn ${segment === s.id ? "active" : ""}" data-seg="${s.id}" ${s.short ? `aria-label="${s.label}"` : ""}
+      aria-pressed="${segment === s.id}" ${enabled ? "" : `disabled title="준비 중"`}>${
+      s.short ? `<span class="seg-full">${s.label}</span><span class="seg-short" aria-hidden="true">${s.short}</span>` : s.label}</button>`;
   }).join("");
   return `<div class="scope-toggle wd-seg">${btns}</div>`;
 }
@@ -211,6 +218,7 @@ function renderSegmentBody(body) {
     case "settle":    renderSettleSegment(body); break;
     case "checklist": renderChecklistSegment(body); break;
     case "vendors":   renderVendorsSegment(body); break;
+    case "files":     renderFilesSegment(body); break;
     case "events":    renderEventsSegment(body); break;
     case "memo":      renderMemoSegment(body); break;
     default:          body.innerHTML = "";

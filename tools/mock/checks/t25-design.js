@@ -65,7 +65,7 @@ export default async function () {
     t.ok(active.every(b => b.getAttribute("aria-current") === "page"), `${v}: 현재 탭 표시(aria-current) 없음`);
   }
   // 결혼 세그먼트들
-  for (const seg of ["budget", "settle", "events", "checklist", "vendors", "memo"]) {
+  for (const seg of ["budget", "settle", "events", "checklist", "vendors", "files", "memo"]) {
     document.querySelector(`#view-wedding .scope-btn[data-seg="${seg}"]`).click(); await __wait(250); await __settle();
     const o = overflowing();
     t.ok(o.length === 0, `결혼·${seg}: 가로 넘침 — ${o.join(" | ")}`);

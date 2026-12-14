@@ -1223,6 +1223,42 @@ a:focus-visible {
 }
 .wd-vendor-link:hover { background: var(--accent-fill); color: #fff; }
 
+/* 서류 (계약서 사진·PDF) — 목록 행은 업체 행(.wd-vendor-row)의 모양을 그대로 쓴다 */
+.wd-file-ico { display: inline-flex; flex-shrink: 0; color: var(--text-3); }
+.wd-file-size { flex-shrink: 0; font-size: 0.8rem; color: var(--text-2); font-family: var(--mono); }
+/* 올리기 창 */
+.wd-file-input { width: 100%; font-size: 0.85rem; font-family: var(--font); color: var(--text-2); }
+.wd-file-input::file-selector-button {
+  margin-right: 10px; padding: 8px 14px; border: none; border-radius: 8px; cursor: pointer;
+  background: var(--accent-bg); color: var(--accent); font-family: var(--font); font-size: 0.85rem; font-weight: 600;
+}
+.wd-file-chosen { display: grid; gap: 4px; margin-top: 8px; }
+.wd-file-chosen-row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.8rem; color: var(--text-2); }
+.wd-file-chosen-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-file-chosen-size { flex-shrink: 0; font-family: var(--mono); }
+.wd-file-chosen-row.bad .wd-file-chosen-size { color: var(--expense); font-family: var(--font); }
+.wd-file-progress { min-height: 1.5em; margin-top: 4px; font-size: 0.8rem; font-weight: 600; color: var(--accent); }
+/* 보기 창 */
+.wd-file-view { max-width: 640px; }
+.wd-file-meta { font-size: 0.8rem; color: var(--text-2); line-height: 1.5; }
+.wd-file-memo { margin-top: 4px; font-size: 0.85rem; overflow-wrap: anywhere; }
+.wd-file-stage {
+  display: flex; justify-content: center; margin: 12px 0;
+  border-radius: var(--radius); background: var(--surface2); overflow: hidden;
+}
+.wd-file-stage > p { padding: 1.5rem 1rem; margin: 0; }
+.wd-file-img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; }
+.wd-file-doc { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 2.5rem 1rem; color: var(--text-2); font-size: 0.85rem; }
+.wd-file-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wd-file-link { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+
+/* 세그먼트 이름 — 좁은 화면에서는 짧은 이름으로 (일곱 칸이 한 줄에 들어가게). 읽어 주는 이름은 버튼의 aria-label */
+.seg-short { display: none; }
+@media (max-width: 480px) {
+  .seg-full { display: none; }
+  .seg-short { display: inline; }
+}
+
 /* 결혼 준비 자료 가져오기 (weddingImportModal.js) */
 .wd-import-open { display: block; width: 100%; margin-top: 10px; }
 .wd-import-preview { margin-top: 1rem; }
@@ -1523,6 +1559,8 @@ a:focus-visible {
     content: ""; position: absolute; inset: -4px 0;
   }
   .wd-sheet-link, .wd-vendor-link { min-height: 36px; }
+  .wd-file-link { min-height: 36px; }
+  .wd-file-input::file-selector-button { min-height: 44px; }
 
   /* 작은 삭제·드래그 손잡이 */
   .pe-del, .wd-pay-del, .pe-drag, .wd-item-drag {

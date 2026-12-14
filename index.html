@@ -597,6 +597,56 @@
   </div>
 
   <!-- 결혼 준비 자료 가져오기 모달 -->
+  <!-- 결혼 서류 (계약서 사진·PDF) — 올리기·정보 수정 -->
+  <div id="weddingFileModal" class="modal-overlay hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wdFileModalTitle">
+      <div class="modal-header">
+        <h3 id="wdFileModalTitle">서류 올리기</h3>
+        <button class="modal-close" id="wdFileClose" aria-label="닫기">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row" id="wdFilePickRow">
+          <label for="wdFileInput">파일</label>
+          <input type="file" id="wdFileInput" class="wd-file-input" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" multiple />
+          <p class="field-hint">계약서 사진이나 PDF, 여러 개를 한 번에 고를 수 있어요. 파일 하나 15MB까지이고, 큰 사진은 글자가 읽히는 크기로 줄여서 올려요.</p>
+          <div id="wdFileChosen" class="wd-file-chosen"></div>
+          <p id="wdFileProgress" class="wd-file-progress" aria-live="polite"></p>
+        </div>
+        <div class="form-row" id="wdFileNameRow">
+          <label>이름</label>
+          <input type="text" id="wdFileName" placeholder="예: 예식장 계약서" maxlength="60" />
+        </div>
+        <div class="form-row">
+          <label>연결할 예산 항목 (선택)</label>
+          <select id="wdFileItem"></select>
+        </div>
+        <div class="form-row">
+          <label>메모</label>
+          <input type="text" id="wdFileMemo" placeholder="원본을 둔 곳 등 (선택)" maxlength="100" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="wdFileDelete" class="delete-btn hidden">삭제</button>
+        <button id="wdFileSave" class="save-btn">올리기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 결혼 서류 보기 -->
+  <div id="weddingFileViewModal" class="modal-overlay hidden">
+    <div class="modal wd-file-view" role="dialog" aria-modal="true" aria-labelledby="wdFileViewTitle">
+      <div class="modal-header">
+        <h3 id="wdFileViewTitle">서류</h3>
+        <button class="modal-close" id="wdFileViewClose" aria-label="닫기">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="wdFileViewBody"></div>
+    </div>
+  </div>
+
   <div id="weddingImportModal" class="modal-overlay hidden">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wdImportTitle">
       <div class="modal-header">

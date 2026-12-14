@@ -1,6 +1,11 @@
 // 목업 시드 데이터 — 결정적 난수로 이번 달까지 6개월치 거래를 만든다 (오늘 날짜 기준이라 언제 열어도 "이번 달"이 차 있다)
 // ?empty=1 이면 빈 계정
 import { WEDDING_CHECKLIST_TEMPLATE } from "../../js/constants.js";
+import { Bytes } from "./bytes.js";
+
+// 예시 서류 두 개 — 직접 만든 작은 그림(종이 한 장 모양의 PNG 922바이트)과 한 쪽짜리 PDF(647바이트). 실제 문서가 아니다.
+const SAMPLE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAPAAAAFACAIAAAANimYEAAADYUlEQVR42u3cQaqDQBBFURfm2GVLRpIliaOsIIoTrXp94IwTfrjpX5Bqp+PYIcbkI0DQIGgQNAgaQYOgQdAgaBA0ggZBg6BB0CBoBA2CBkGDoEHQCBoEDYIGQYOgETQIGgQNggZBI+hL87zwPBELWtCCFrSgBY2gBY2gBS1oBC1oQQta0IJG0H4pBEEjaJ8CggZBg6BB0AgaBA2CBkGDoBE0CBoEDYIGQSNoEDQIGgQNDwS9fja4JGi0a+TAyAGCBkGDoEHQCBoEDYIGQYOgETQIGgQNggb70KTvSQuaqB1/QdP4fooZGjM0CBoEDYIGQSNoEDQIGgQNgkbQIGgQNAgaQduHJmdPWtBE7fgLmsb3U8zQmKFB0CBoEDQIGkGDoEHQIGgQNIIGQYOgQdAI2j40OXvSgiZqx1/QNL6fYobGDA2CBkGDoEHQCBoEDYIGQYOgETQIGgQNgkbQ9qHJ2ZMWNFE7/oKm8f0UMzRmaBA0CBoEDYJG0CBoEDQIGgSNoEHQIGgQNIK2D03OnrSgidrxFzSbkQMEDYIGQSNoEDQIGgQNgkbQIGgQNAgaBI2gQdD2oe1JCxrtChrtmqExQ4OgQdAgaBA0ggZBg6BB0CBoBA2CBkGDoME+NGl70oLWrhNa0No1Q4OgQdAIGgQNggZBg6ARNAgaBA2CBkEjaBA02IfGnrSg0a6gGeP7ZobGCQ2CBkGDoBE0CBoEDYIGQSNoEDQIGgQNgkbQ9qHtHAta0BT4vgmaqP8VZmiMHCBoEDQIGkGDoEHQIGgQNIIGQYOgQdAgaARtH5que9KCJmrHX9BE3WU0Q2OGBkGDoEHQCBoEDYIGQYOgETQIGgQNggZBI2gQNAgaBA2CRtCM5rss5wRNQseNyha0ms+qbde0oKV8o9H6WQtazbe7rNy0oEev+d0XETQlai7btKDHDbrgqwma9/sr1bSgDRt70uAhaMdz1CEtaEELGjVXbVrQghY0ghY0ghY0ghY0/4Pr/haCxgmNoAWNoAWNoAWNoAWNXQ4ELWjsQwua1oe0GyvkNO1OITmDh1vf5DTtuRwUbdqTkwhs2rPtyMza00eJbdrzoUkuu/6fIGiiCBpBg6BB0CBoBA2CBkGDoEHQCBoEDYIGQYOgETQIGgQNggZBI2ho5weBfeAAoZhqQwAAAABJRU5ErkJggg==";
+const SAMPLE_PDF = "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA0MjAgNTk1XSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAxMDIgPj4Kc3RyZWFtCkJUIC9GMSAyMCBUZiA0OCA1MjAgVGQgKFNhbXBsZSBjb250cmFjdCkgVGogMCAtMjggVGQgL0YxIDExIFRmIChEZW1vIGZpbGUgLSBub3QgYSByZWFsIGRvY3VtZW50KSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNDEgMDAwMDAgbiAKMDAwMDAwMDM5NCAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjQ2NAolJUVPRgo=";
 const A = "minsu@example.com", B = "jieun@example.com";
 const empty = new URLSearchParams(globalThis.location?.search ?? "").get("empty") === "1";
 
@@ -80,6 +85,9 @@ export function seed() {
     fixed_items: fixed,
     settings: {
       budget: { amount: 1800000, months: {} },
+      // 서류의 내용 조각 (js/weddingDb.js "서류" 설명) — 정보는 아래 wedding_guests에
+      wfile_file_s1_0: { kind: "wfile", fileId: "file_s1", i: 0, data: Bytes.fromBase64String(SAMPLE_PNG) },
+      wfile_file_s2_0: { kind: "wfile", fileId: "file_s2", i: 0, data: Bytes.fromBase64String(SAMPLE_PDF) },
       wedding: { date: ymd(addDays(today, 157)), memo: "예식장: A홀 확정 (식대 6.8만)\n드레스 투어 3곳 예약함\n- 청담 ○○\n- 신사 △△", sheetUrl: "https://docs.google.com/spreadsheets/d/example" },
     },
     budget_plans: {
@@ -109,6 +117,10 @@ export function seed() {
       wv3: { category: "venue", name: "C컨벤션", price: 17000000, contact: "", memo: "", status: "candidate" },
       wv4: { category: "sdm", name: "청담 ○○ 패키지", price: 3200000, contact: "010-0000-0000", memo: "", status: "candidate" },
       wv5: { category: "sdm", name: "신사 △△", price: 3600000, contact: "", memo: "드레스 예쁨", status: "candidate" },
+    },
+    wedding_guests: {
+      file_s1: { kind: "file", name: "예식장 계약서 (사진)", mime: "image/png", size: 922, chunks: 1, itemId: "wi1", memo: "원본은 서랍 첫 칸", owner: A, createdAt: addDays(today, -20).toISOString() },
+      file_s2: { kind: "file", name: "스드메 견적서", mime: "application/pdf", size: 647, chunks: 1, itemId: "wi2", owner: B, createdAt: addDays(today, -6).toISOString() },
     },
     wedding_events: {
       we1: { title: "예식장 계약", date: ymd(addDays(today, -20)), time: "11:00", memo: "" },

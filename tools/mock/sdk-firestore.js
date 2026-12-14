@@ -7,11 +7,20 @@
 //  window.__writes      : 이 기기(앱 코드)의 쓰기 기록 [{ op, col, id }] — "기존 데이터를 건드리지 않는다" 검사용
 //  window.__resetStore(data?) : 저장소를 주어진 내용(없으면 시드)으로 되돌린다 — 테스트용
 import { seed } from "./seed.js";
+import { Bytes } from "./bytes.js";
+export { Bytes };
 const W = globalThis;
 const params = new URLSearchParams(W.location?.search ?? "");
 const store = {};
 const colMap = name => (store[name] ??= new Map());
-const clone = v => (v == null ? v : structuredClone(v));
+// 문서 값 복사 — Bytes(바이너리 필드)는 structuredClone을 거치면 메서드를 잃으므로 따로 복사한다
+const clone = v => {
+  if (v == null || typeof v !== "object") return v;
+  if (v instanceof Bytes) return Bytes.fromUint8Array(v._u8);
+  if (Array.isArray(v)) return v.map(clone);
+  if (Object.getPrototypeOf(v) !== Object.prototype) return structuredClone(v);
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)]));
+};
 function load(data) {
   for (const k of Object.keys(store)) delete store[k];
   for (const [col, docs] of Object.entries(data)) store[col] = new Map(Object.entries(clone(docs)));
