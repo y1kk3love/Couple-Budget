@@ -129,6 +129,14 @@ function renderCard(email, isMine) {
   const sub   = escapeHtml(email?.split("@")[0] ?? "");
 
   if (isMine && editing) return renderEditCard(`${title}${meTag}`, sub);
+  // 읽지 못한 것을 "없다"로 보이면, 새로 만들어 저장할 때 있던 예산안을 통째로 덮어쓴다
+  if (!plan && !state.budgetPlansReady) {
+    return `
+      <div class="plan-card">
+        <div class="plan-head"><span class="plan-title">${title}${meTag}</span><span class="plan-sub">${sub}</span></div>
+        <div class="plan-empty"><p>예산안을 불러오지 못했어요</p></div>
+      </div>`;
+  }
   if (!plan) {
     return `
       <div class="plan-card">

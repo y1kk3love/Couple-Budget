@@ -7,8 +7,9 @@
 // ================================================================
 
 import { db } from "../firebase.js";
-import { collection, doc, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { collection, doc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import state from "./state.js";
+import { readDocs, readDoc } from "./reads.js";
 import { showToast, todayStr, downloadFile } from "./utils.js";
 
 // 건너뜀 표시(고정비 삭제 흔적)까지 포함한 원본 그대로 — 화면용으로 가공한 state가 아니라 문서를 직접 읽는다
@@ -31,7 +32,7 @@ export async function buildBackup() {
   };
   await Promise.all(COLLECTIONS.map(async name => {
     try {
-      const snap = await getDocs(collection(db, name));
+      const snap = await readDocs(collection(db, name));
       backup.collections[name] = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
     } catch (err) {
       console.warn(`백업: ${name} 컬렉션을 읽지 못했습니다`, err.code ?? err);
@@ -46,7 +47,7 @@ export async function buildBackup() {
   }
   await Promise.all(SETTINGS_DOCS.map(async id => {
     try {
-      const snap = await getDoc(doc(db, "settings", id));
+      const snap = await readDoc(doc(db, "settings", id));
       if (snap.exists()) backup.settings[id] = snap.data();
     } catch (err) {
       console.warn(`백업: settings/${id} 문서를 읽지 못했습니다`, err.code ?? err);

@@ -7,9 +7,10 @@
 
 import { db } from "../firebase.js";
 import {
-  collection, doc, addDoc, updateDoc, deleteDoc, getDocs, getDoc, setDoc, writeBatch, Bytes
+  collection, doc, addDoc, updateDoc, deleteDoc, getDoc, setDoc, writeBatch, Bytes
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import state from "./state.js";
+import { readDocs, readDoc } from "./reads.js";
 import { WEDDING_PERIODS, WEDDING_CHECKLIST_TEMPLATE } from "./constants.js";
 import { checkFile, safeMime, splitBytes, joinBytes, chunkId, fileFromDoc, sortFiles } from "./weddingFileCalc.js";
 
@@ -29,7 +30,7 @@ export async function fetchWeddingConfig() {
 
 // 메모 최신본 — 저장 직전 상대의 수정 여부 확인용 (오류는 호출부로 던진다)
 export async function readWeddingMemo() {
-  const snap = await getDoc(doc(db, "settings", "wedding"));
+  const snap = await readDoc(doc(db, "settings", "wedding"));
   return snap.exists() ? (snap.data().memo ?? "") : "";
 }
 
@@ -48,13 +49,13 @@ export function applyWeddingItemDocs(docs) {
 
 export async function fetchWeddingItems() {
   try {
-    applyWeddingItemDocs((await getDocs(collection(db, "wedding_items"))).docs);
+    applyWeddingItemDocs((await readDocs(collection(db, "wedding_items"), "wedding_items")).docs);
   } catch { state.wedding.loadError = true; }
 }
 
 // 항목 하나의 최신본 — 저장 직전 상대의 수정 여부 확인용 (없으면 null, 오류는 호출부로)
 export async function readWeddingItem(id) {
-  const snap = await getDoc(doc(db, "wedding_items", id));
+  const snap = await readDoc(doc(db, "wedding_items", id));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
@@ -95,7 +96,7 @@ export function applyWeddingTaskDocs(docs) {
 
 export async function fetchWeddingTasks() {
   try {
-    applyWeddingTaskDocs((await getDocs(collection(db, "wedding_tasks"))).docs);
+    applyWeddingTaskDocs((await readDocs(collection(db, "wedding_tasks"), "wedding_tasks")).docs);
   } catch { state.wedding.loadError = true; }
 }
 
@@ -117,7 +118,7 @@ export async function toggleWeddingTask(id, done) {
 // 체크해 둔 항목을 done:false로 되돌리지 않도록, 서버에 할 일이 하나라도 있으면 쓰지 않는다.
 // 반환: 실제로 불러왔으면 true, 이미 있어서 건너뛰었으면 false
 export async function seedWeddingChecklist() {
-  const existing = await getDocs(collection(db, "wedding_tasks"));
+  const existing = await readDocs(collection(db, "wedding_tasks")); // 오프라인이면 여기서 실패한다 — 빈 목록으로 알고 쓰지 않는다
   if (!existing.empty) return false;
   await Promise.all(WEDDING_CHECKLIST_TEMPLATE.map((t, i) =>
     setDoc(doc(db, "wedding_tasks", `tpl_${i}`),
@@ -136,7 +137,7 @@ export function applyWeddingVendorDocs(docs) {
 
 export async function fetchWeddingVendors() {
   try {
-    applyWeddingVendorDocs((await getDocs(collection(db, "wedding_vendors"))).docs);
+    applyWeddingVendorDocs((await readDocs(collection(db, "wedding_vendors"), "wedding_vendors")).docs);
   } catch { state.wedding.loadError = true; }
 }
 
@@ -163,7 +164,7 @@ export function applyWeddingEventDocs(docs) {
 
 export async function fetchWeddingEvents() {
   try {
-    applyWeddingEventDocs((await getDocs(collection(db, "wedding_events"))).docs);
+    applyWeddingEventDocs((await readDocs(collection(db, "wedding_events"), "wedding_events")).docs);
   } catch { state.wedding.loadError = true; }
 }
 
@@ -191,7 +192,7 @@ const CHUNKS_COL = "settings";
 
 export async function fetchWeddingFiles() {
   try {
-    const snap = await getDocs(collection(db, FILES_COL));
+    const snap = await readDocs(collection(db, FILES_COL));
     state.wedding.files = sortFiles(snap.docs.map(d => fileFromDoc(d.id, d.data())).filter(Boolean));
   } catch (err) {
     // 서류 칸만 비운다 — 이 컬렉션을 읽지 못해도 결혼 탭의 다른 칸은 그대로 쓴다
@@ -272,11 +273,11 @@ export {
 // 읽지 못하면 던진다(모르는 채로 쓰면 중복이 생긴다).
 export async function readWeddingAll() {
   const [items, tasks, vendors, events, cfg] = await Promise.all([
-    getDocs(collection(db, "wedding_items")),
-    getDocs(collection(db, "wedding_tasks")),
-    getDocs(collection(db, "wedding_vendors")),
-    getDocs(collection(db, "wedding_events")),
-    getDoc(doc(db, "settings", "wedding")),
+    readDocs(collection(db, "wedding_items")),
+    readDocs(collection(db, "wedding_tasks")),
+    readDocs(collection(db, "wedding_vendors")),
+    readDocs(collection(db, "wedding_events")),
+    readDoc(doc(db, "settings", "wedding")),
   ]);
   const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
   return {

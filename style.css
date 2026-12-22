@@ -297,6 +297,8 @@ a:focus-visible {
 .main-content.monthless .month-nav,
 .main-content.monthless .wd-banner { display: none; }
 .main-content.monthless .view-title { display: block; }
+/* 월 데이터를 읽지 못했을 때 — 앞에 보던 달의 숫자가 새 달 이름을 달고 남지 않게 요약도 숨긴다 */
+.main-content.load-failed .summary-bar { display: none; }
 .header-right { display: flex; align-items: center; gap: 8px; }
 .icon-btn {
   display: flex; align-items: center; gap: 6px;
@@ -1021,6 +1023,7 @@ a:focus-visible {
 .wd-sheet-link:hover { background: var(--accent-fill); color: #fff; }
 .wd-sheet-link:active { transform: scale(0.96); }
 .wd-header:hover { background: var(--surface-hover); }
+.wd-header.static { cursor: default; pointer-events: none; }
 /* 카드 전체가 설정 버튼이라는 표시 — 예전에는 마우스를 올려야 보이는 설명뿐이었다 */
 .wd-header-edit { position: absolute; right: 1.1rem; bottom: 1rem; font-size: 0.75rem; color: var(--text-3); }
 /* 예산 막대 읽는 법 (채운 색 = 정산 완료, 빗금 = 아직 정산 안 함) */

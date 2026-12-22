@@ -151,6 +151,14 @@ async function ensureLoaded() {
 
 function renderHeader() {
   const cfg = state.wedding.config;
+  // 읽지 못한 것을 "날짜를 정하지 않음"으로 보이면, 다시 설정하다가 있던 값을 지울 수 있다
+  if (!cfg && state.wedding.loadError) {
+    return `
+      <div class="wd-header static">
+        <div class="wd-dday">결혼 준비</div>
+        <div class="wd-date">날짜를 불러오지 못했어요</div>
+      </div>`;
+  }
   if (!cfg?.date) {
     return `
       <div class="wd-header" id="wdHeader" role="button" tabindex="0" title="눌러서 설정">
@@ -220,7 +228,7 @@ function renderSegBar() {
 
 function renderSegmentBody(body) {
   if (state.wedding.loadError) {
-    body.innerHTML = `<p class="wd-empty-note">데이터를 불러오지 못했어요. firestore.rules에 결혼 컬렉션(wedding_*)이 게시되어 있는지 확인해주세요.</p>`;
+    body.innerHTML = `<p class="wd-empty-note">데이터를 불러오지 못했어요. 인터넷 연결을 확인하고 이 탭에 다시 들어와 주세요. 계속 안 되면 firestore.rules에 결혼 컬렉션(wedding_*)이 게시되어 있는지 확인해주세요.</p>`;
     return;
   }
   switch (segment) {

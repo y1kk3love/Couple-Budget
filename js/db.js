@@ -6,11 +6,12 @@ import { db } from "../firebase.js";
 import {
   collection, doc,
   addDoc, updateDoc, deleteDoc,
-  getDocs, getDoc, setDoc, writeBatch,
+  getDoc, setDoc, writeBatch,
   query, where, orderBy, deleteField, onSnapshot
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import state from "./state.js";
 import { ymKey } from "./utils.js";
+import { readDocs, readDoc } from "./reads.js";
 
 // ── 집계 캐시 ──────────────────────────────────────────────────
 // calcAccumulatedBalance / fetchMonthlySummary / fetchAllTransactions 모두
@@ -62,17 +63,23 @@ function deriveMonth(y, m) {
 
 // onRemoteChange: 상대 기기에서 바뀐 스냅샷일 때만 호출 (내 쓰기의 즉시 반영 이벤트는 제외 —
 // 내 저장 흐름이 스스로 재조회·렌더한다)
-export function watchTransactions(onRemoteChange) {
+// onLateStart: 연결이 늦어 첫 서버본이 뒤늦게 왔을 때 — 그 사이 실패한 로드를 다시 할 기회
+export function watchTransactions(onRemoteChange, onLateStart = () => {}) {
   if (txUnsub) return;
   let resolveReady, rejectReady;
   liveReady = new Promise((res, rej) => { resolveReady = res; rejectReady = rej; });
   liveReady.catch(() => {}); // 기다리는 곳이 없을 때 unhandled rejection 방지
-  let first = true;
-  txUnsub = onSnapshot(collection(db, "transactions"), snap => {
+  let first = true, late = false;
+  // includeMetadataChanges: 기기에 있던 사본이 서버본과 같으면, 이 옵션 없이는 "서버에서 확인됨"을 알려 주지 않는다
+  txUnsub = onSnapshot(collection(db, "transactions"), { includeMetadataChanges: true }, snap => {
+    // 서버에서 확인되지 않은 첫 스냅샷은 비어 있거나(오프라인) 이번 달 조회분만 담겨 있을 수 있다.
+    // 전체 사본으로 믿으면 누적 잔액이 틀리고 CSV 가져오기가 "겹치는 것 없음"으로 판단한다
+    if (first && snap.metadata.fromCache) { late = true; return; }
+    if (!first && !snap.docChanges().length) return; // 내용은 그대로고 저장 확인 같은 상태만 바뀜
     liveTx = snap.docs.map(txFromDoc);
     invalidateBalanceCache();
     deriveMonth(state.currentYear, state.currentMonth);
-    if (first) { first = false; resolveReady(); return; }
+    if (first) { first = false; resolveReady(); if (late) onLateStart(); return; }
     // 상대가 추가·수정한 문서 ID를 넘겨, 다시 그린 뒤 그 행을 반짝이게 한다 (삭제는 행이 없어 제외)
     if (!snap.metadata.hasPendingWrites) {
       onRemoteChange(snap.docChanges().filter(c => c.type !== "removed").map(c => c.doc.id));
@@ -101,7 +108,7 @@ export async function fetchTransactions() {
     where("month", "==", m),
     orderBy("date", "desc")
   );
-  const snap = await getDocs(q);
+  const snap = await readDocs(q);
 
   // 응답을 기다리는 사이 다른 달로 이동했으면 낡은 결과로 state를 덮지 않는다
   if (y !== state.currentYear || m !== state.currentMonth) return;
@@ -136,7 +143,7 @@ export async function updateCategoryByName(name, type, category, excludeId = nul
     where("name", "==", name),
     where("type", "==", type)
   );
-  const snap = await getDocs(q);
+  const snap = await readDocs(q);
 
   const targets = snap.docs.filter(d => {
     if (d.id === excludeId) return false;
@@ -224,7 +231,7 @@ export function applyFixedItemDocs(docs) {
 }
 
 export async function fetchFixedItems() {
-  applyFixedItemDocs((await getDocs(collection(db, "fixed_items"))).docs);
+  applyFixedItemDocs((await readDocs(collection(db, "fixed_items"), "fixed_items")).docs);
 }
 
 export async function saveFixedItem(data, id = null) {
@@ -247,7 +254,7 @@ function realCurrentYM() {
 // 그 달들의 skip 마커는 함께 지운다. 예전에는 템플릿만 지워서, 해지한 고정비가
 // 이미 열어 본 미래 달의 예산·잔액에 계속 잡혔다.
 export async function deleteFixedItem(id) {
-  const snap = await getDocs(query(
+  const snap = await readDocs(query(
     collection(db, "transactions"),
     where("fixedId", "==", id),
     where("fromFixed", "==", true)
@@ -284,7 +291,7 @@ export async function syncFixedItemTransactions(id, data, prev = null) {
   if (!Object.keys(patch).length && !dayChanged) return; // 시작 월만 바뀐 경우 등 — 기록은 그대로
 
   const q    = query(collection(db, "transactions"), where("fixedId", "==", id), where("fromFixed", "==", true));
-  const snap = await getDocs(q);
+  const snap = await readDocs(q);
 
   const currentYM = realCurrentYM();
 
@@ -347,7 +354,7 @@ export async function applyFixedItemsToMonth(year, month) {
     const ref = doc(db, "transactions", txId(item));
     // 이미 문서가 있으면 덮어쓰지 않는다. 이 달 조회에 안 잡혔는데 문서가 있다는 건
     // 예전에 다른 달로 옮겨진 거래라는 뜻 — 덮어쓰면 옮긴 기록이 사라진다.
-    if ((await getDoc(ref)).exists()) return;
+    if ((await readDoc(ref)).exists()) return;
     await setDoc(ref, {
       name:      item.name,
       amount:    item.amount,
@@ -381,7 +388,7 @@ export async function fetchRecentTransactionsByName(name, excludeId = null, n = 
   const pools = liveTx
     ? months.map(({ year, month }) => liveTx.filter(t => t.year === year && t.month === month))
     : (await Promise.all(months.map(({ year, month }) =>
-        getDocs(query(
+        readDocs(query(
           collection(db, "transactions"),
           where("year",  "==", year),
           where("month", "==", month)
@@ -418,7 +425,7 @@ export async function fetchMonthlySummary(months = 6) {
   const results = liveTx
     ? monthsList.map(({ year, month }) => liveTx.filter(t => t.year === year && t.month === month))
     : (await Promise.all(monthsList.map(({ year, month }) =>
-        getDocs(query(
+        readDocs(query(
           collection(db, "transactions"),
           where("year",  "==", year),
           where("month", "==", month)
@@ -503,14 +510,18 @@ export async function deleteBudget() {
 
 export function applyBudgetPlanDocs(docs) {
   state.budgetPlans = docs.map(d => ({ id: d.id, ...d.data() }));
+  state.budgetPlansReady = true;
 }
 
 export async function fetchBudgetPlans() {
   try {
-    applyBudgetPlanDocs((await getDocs(collection(db, "budget_plans"))).docs);
-  } catch {
-    // rules에 budget_plans가 아직 게시되지 않은 경우 앱 전체가 죽지 않도록 무시
+    applyBudgetPlanDocs((await readDocs(collection(db, "budget_plans"), "budget_plans")).docs);
+  } catch (err) {
+    // 읽지 못해도(rules 미게시·오프라인) 앱 전체가 죽지 않게 한다. 다만 "예산안이 없다"와는 구분한다 —
+    // 없는 줄 알고 새로 만들어 저장하면 문서를 통째로 쓰므로 있던 예산안이 지워진다 (plan.js가 본다)
+    console.warn("예산안을 읽지 못했습니다", err?.code ?? err);
     state.budgetPlans = [];
+    state.budgetPlansReady = false;
   }
 }
 
@@ -528,7 +539,7 @@ export async function fetchAllTransactions() {
   if (!liveTx && liveReady) {
     try { await Promise.race([liveReady, new Promise(r => setTimeout(r, 4000))]); } catch { /* 직접 조회 */ }
   }
-  const rows = liveTx ?? (await getDocs(collection(db, "transactions"))).docs.map(txFromDoc);
+  const rows = liveTx ?? (await readDocs(collection(db, "transactions"))).docs.map(txFromDoc);
   allTxCache = rows.filter(t => !t.skipped).sort(byDateDesc);
   return allTxCache;
 }

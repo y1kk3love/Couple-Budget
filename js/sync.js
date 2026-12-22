@@ -18,7 +18,8 @@ import {
   applyWeddingConfig, applyWeddingItemDocs, applyWeddingTaskDocs,
   applyWeddingVendorDocs, applyWeddingEventDocs
 } from "./weddingDb.js";
-import { renderRemoteChange } from "./app.js";
+import { markSynced, clearSynced } from "./reads.js";
+import { renderRemoteChange, retryFailedLoad } from "./app.js";
 
 let unsubs = [];
 let renderTimer = null;
@@ -44,15 +45,29 @@ const changedIds = snap => typeof snap.docChanges === "function"
 // afterRemote: 상대의 변경을 반영한 뒤 렌더 전에 할 추가 작업
 function listen(ref, apply, afterRemote = null) {
   let first = true;
-  const unsub = onSnapshot(ref, snap => {
+  let lastData = null; // 문서 하나를 구독할 때 직전 내용 (컬렉션은 docChanges로 안다)
+  const unsub = onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+    // 서버에서 확인되지 않은 첫 스냅샷은 비어 있거나 일부일 수 있다 (오프라인) — 있던 내용을 지우지 않게 서버본을 기다린다
+    if (first && snap.metadata.fromCache) return;
+    const isCol = typeof snap.docChanges === "function";
+    const data  = isCol ? null : JSON.stringify(snap.data() ?? null);
+    const same  = isCol ? !snap.docChanges().length : data === lastData;
+    lastData = data;
+    if (first) {
+      first = false;
+      markSynced(ref.path);
+      apply(snap);
+      return;
+    }
+    if (same) return; // 저장 확인 같은 상태만 바뀜
     apply(snap);
-    if (first) { first = false; return; }
     if (snap.metadata.hasPendingWrites) return;
     const ids = changedIds(snap);
     if (afterRemote) afterRemote().catch(err => console.warn("실시간 반영 후처리 실패:", err)).finally(() => scheduleRender(ids));
     else scheduleRender(ids);
   }, err => {
-    console.warn("실시간 동기화 중단:", ref.path ?? ref.id ?? "", err.code ?? err);
+    clearSynced(ref.path);
+    console.warn("실시간 동기화 중단:", ref.path, err.code ?? err);
   });
   unsubs.push(unsub);
 }
@@ -61,7 +76,7 @@ function listen(ref, apply, afterRemote = null) {
 export function startSync() {
   if (unsubs.length) return;
 
-  watchTransactions(scheduleRender);
+  watchTransactions(scheduleRender, retryFailedLoad);
   unsubs.push(unwatchTransactions);
 
   // 상대가 고정비를 추가·수정하면 보고 있는 달에도 바로 반영되도록 적용 후 목록 갱신
@@ -83,6 +98,7 @@ export function startSync() {
 export function stopSync() {
   unsubs.forEach(u => u());
   unsubs = [];
+  clearSynced();
   clearTimeout(renderTimer);
   pendingIds = new Set();
 }

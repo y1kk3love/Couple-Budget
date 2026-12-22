@@ -2,6 +2,8 @@
 //  window.__latency     : 응답 지연(ms, 기본 30)
 //  window.__failWrites  : true면 쓰기 실패
 //  window.__failReads   : true면 읽기(getDocs/getDoc/리스너 시작) 실패
+//  window.__offline     : true면 실제 SDK의 오프라인처럼 — getDocs는 빈 결과(fromCache), getDoc은 실패, 리스너의 첫 알림은 빈 fromCache
+//  window.__online()    : 연결이 돌아온 것처럼 — 기다리던 리스너가 서버본을 받는다
 //  window.__remote(col, id, data|null, merge?) : "상대 기기"의 쓰기 — 리스너에 hasPendingWrites:false로 알림
 //  window.__readCount   : 서버 읽기(문서 수) 누계
 //  window.__writes      : 이 기기(앱 코드)의 쓰기 기록 [{ op, col, id }] — "기존 데이터를 건드리지 않는다" 검사용
@@ -43,16 +45,19 @@ if (params.get("nostorage") === "1") Object.defineProperty(W, "localStorage", { 
 if (params.get("deny")) W.__denyListen = params.get("deny").split(",");
 // ?offline=1 → 처음부터 읽기 실패 (첫 로드 실패 재현용)
 if (params.get("offline") === "1") W.__failReads = true;
+// ?offline=cache → 실제 SDK의 오프라인처럼 (위 __offline)
+if (params.get("offline") === "cache") W.__offline = true;
 // ?noindex=1 → 복합 색인 누락 오류 재현
 if (params.get("noindex") === "1") W.__failCode = "failed-precondition";
 
 export function getFirestore() { return {}; }
-export function collection(db, name) { return { kind: "col", name }; }
+export function collection(db, name) { return { kind: "col", name, path: name }; }
 export function doc(a, name, id) {
   // doc(collectionRef) → 자동 ID
-  if (a && a.kind === "col") return { kind: "doc", col: a.name, id: autoId() };
-  return { kind: "doc", col: name, id };
+  if (a && a.kind === "col") return docRef(a.name, autoId());
+  return docRef(name, id);
 }
+const docRef = (col, id) => ({ kind: "doc", col, id, path: `${col}/${id}` });
 export function where(field, op, val) { return { t: "where", field, op, val }; }
 export function orderBy(field, dir = "asc") { return { t: "order", field, dir }; }
 export function query(col, ...cs) { return { kind: "query", name: col.name, cs }; }
@@ -72,11 +77,16 @@ function runQuery(name, cs = []) {
 }
 export async function getDocs(q) {
   await rdelay();
+  if (W.__offline) return { docs: [], size: 0, empty: true, metadata: { hasPendingWrites: false, fromCache: true } };
   const docs = runQuery(q.name, q.cs);
   W.__readCount += Math.max(1, docs.length);
-  return { docs, size: docs.length, empty: !docs.length };
+  return { docs, size: docs.length, empty: !docs.length, metadata: { hasPendingWrites: false, fromCache: false } };
 }
-export async function getDoc(ref) { await rdelay(); W.__readCount++; return snapOf(ref.col, ref.id, colMap(ref.col).get(ref.id) ?? null); }
+export async function getDoc(ref) {
+  await rdelay();
+  if (W.__offline) { const e = new Error("mock: client is offline"); e.code = "unavailable"; throw e; }
+  W.__readCount++; return snapOf(ref.col, ref.id, colMap(ref.col).get(ref.id) ?? null);
+}
 
 // ── 리스너 ──
 const listeners = new Set();
@@ -102,16 +112,31 @@ function fire(l, pending) {
 function notify(col, pending) {
   for (const l of [...listeners]) {
     const c = l.target.kind === "doc" ? l.target.col : l.target.name;
-    if (c === col) fire(l, pending);
+    if (c !== col) continue;
+    fire(l, pending);
+    // 실제 SDK처럼: 내 쓰기가 서버에서 확인되면 내용은 그대로고 상태만 바뀐 알림이 한 번 더 온다
+    if (pending && l.meta) setTimeout(() => listeners.has(l) && fire(l, false), 0);
   }
 }
+function fireOffline(l) {
+  const metadata = { hasPendingWrites: false, fromCache: true };
+  if (l.target.kind === "doc") l.cb({ id: l.target.id, exists: () => false, data: () => undefined, metadata });
+  else l.cb({ docs: [], size: 0, empty: true, docChanges: () => [], metadata });
+}
+W.__online = () => {
+  W.__offline = false;
+  for (const l of [...listeners]) if (l.waiting) { l.waiting = false; fire(l, false); }
+};
 // window.__denyListen = ["budget_plans"] → 해당 컬렉션 리스너는 permission-denied
-export function onSnapshot(target, cb, errCb) {
-  const l = { target, cb, errCb };
+export function onSnapshot(target, ...rest) {
+  const opts = typeof rest[0] === "function" ? {} : rest.shift();
+  const [cb, errCb] = rest;
+  const l = { target, cb, errCb, meta: !!opts.includeMetadataChanges };
   listeners.add(l);
   setTimeout(() => {
     if (!listeners.has(l)) return;
     if (W.__failReads) { const e = new Error("mock offline"); e.code = "unavailable"; listeners.delete(l); errCb?.(e); return; }
+    if (W.__offline) { l.waiting = true; fireOffline(l); return; }
     if ((W.__denyListen ?? []).includes(target.kind === "doc" ? target.col : target.name)) { const e = new Error("denied"); e.code = "permission-denied"; listeners.delete(l); errCb?.(e); return; }
     const c = target.kind === "doc" ? target.col : target.name;
     W.__readCount += target.kind === "doc" ? 1 : Math.max(1, colMap(c).size);

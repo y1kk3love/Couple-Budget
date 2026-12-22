@@ -98,6 +98,11 @@ export function renderRemoteChange(changedIds = new Set()) {
   if (changedIds.size) setTimeout(() => highlightRows(view, changedIds), 0);
 }
 
+// 연결이 돌아왔을 때 (sync.js) — 실패로 끝난 로드가 있으면 다시 한다
+export function retryFailedLoad() {
+  if (loadError) loadAllData();
+}
+
 // ── 데이터 로드 ───────────────────────────────────────────────
 // 월 이동을 연타하면 이전 달 로드가 나중에 끝나 최신 화면을 덮을 수 있어,
 // 순번을 매겨 낡은 로드는 렌더하지 않는다 (fetchTransactions도 자체 방어함).
@@ -155,7 +160,8 @@ function renderLoadError(container) {
 export function renderAll() {
   applyViewChrome();
   // 월과 무관한 화면에서는 요약 바가 숨겨져 있으므로 계산하지 않는다 (돌아오면 다시 그림)
-  if (!MONTHLESS_VIEWS[state.currentView]) renderSummary();
+  document.querySelector(".main-content").classList.toggle("load-failed", !!loadError);
+  if (!MONTHLESS_VIEWS[state.currentView] && !loadError) renderSummary();
   renderWeddingBanner();
   // 월 데이터 로드가 실패한 상태면 월 화면 대신 안내 (예산안·결혼은 각자 따로 읽으므로 그대로 그림)
   if (loadError && !MONTHLESS_VIEWS[state.currentView]) {
