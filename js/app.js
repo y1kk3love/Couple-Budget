@@ -246,7 +246,7 @@ async function renderSummary() {
   bar.innerHTML = `
     <div class="sum-card hero">
       <div class="lbl">${state.currentMonth}월 잔액</div>
-      <div class="val ${balanceClass}" data-count="${escapeHtml(balance)}" data-count-key="sum-balance" data-count-fmt="signed">${balanceSign}${fmtMoney(balance)}원</div>
+      <div class="val ${balanceClass}" ${lenStyle(balance)} data-count="${escapeHtml(balance)}" data-count-key="sum-balance" data-count-fmt="signed">${balanceSign}${fmtMoney(balance)}원</div>
       <div class="sub">수입 − 지출</div>
     </div>
     ${renderBudgetCard(totalExpense)}
@@ -258,7 +258,7 @@ async function renderSummary() {
       <div class="lbl">누적 잔액</div>
       ${accum === null
         ? `<div class="val neutral">—</div><div class="sub">불러오지 못함</div>`
-        : `<div class="val ${accumClass}" data-count="${escapeHtml(accumTotal)}" data-count-key="sum-accum" data-count-fmt="signed">${accumSign}${fmtMoney(accumTotal)}원</div>
+        : `<div class="val ${accumClass}" ${lenStyle(accumTotal)} data-count="${escapeHtml(accumTotal)}" data-count-key="sum-accum" data-count-fmt="signed">${accumSign}${fmtMoney(accumTotal)}원</div>
       <div class="sub">${accum !== 0 ? "이전 달 포함" : "첫 달"}</div>`}
     </div>`;
 
@@ -271,6 +271,10 @@ async function renderSummary() {
   // 예산 카드 클릭 → 설정 모달 (innerHTML 재생성이므로 매번 다시 바인딩)
   document.getElementById("budgetCard").addEventListener("click", openBudgetModal);
 }
+
+// 휴대폰에서는 카드 두 장이 화면을 나눠 쓴다 — 금액의 글자 수(--len)로 글자 크기를 정해, 천만 원대도 줄바꿈·잘림 없이
+// 카드 폭에 맞춘다 (style.css 모바일 블록). 부호와 "원"까지 센다.
+const lenStyle = v => `style="--len:${fmtMoney(v).length + 2}"`;
 
 // 굴러가는 숫자의 표기 — 렌더한 문자열과 같은 규칙 (부호 + 금액 + 원)
 const COUNT_FORMATS = {
@@ -302,15 +306,15 @@ function renderBudgetCard(totalExpense) {
 
   const ym         = `${state.currentYear}-${String(state.currentMonth).padStart(2, "0")}`;
   const isOverride = state.budgetMonths?.[ym] != null;
-  const subText    = (over
-    ? `예산 초과 (${pct}%)`
-    : `예산 ${fmtMoney(state.budget)}원 중 ${pct}% 사용`)
+  // 초과했을 때도 무엇의 몇 %인지 적는다 — 예전에는 제목과 설명이 둘 다 "예산 초과"라 예산이 얼마였는지 알 수 없었다.
+  // .sub-long은 좁은 화면에서 숨긴다 ("2,500,000원 중 82%")
+  const subText    = `<span class="sub-long">예산 </span>${fmtMoney(state.budget)}원${over ? "의" : " 중"} ${pct}%<span class="sub-long"> 사용</span>`
     + (isOverride ? " · 이번 달 전용" : "");
 
   return `
     <div class="sum-card budget-card" id="budgetCard" role="button" tabindex="0" title="눌러서 월 예산 수정">
       <div class="lbl">예산 ${over ? "초과" : "남음"}</div>
-      <div class="val ${valClass}" data-count="${escapeHtml(remaining)}" data-count-key="sum-budget" data-count-fmt="neg">${over ? "-" : ""}${fmtMoney(remaining)}원</div>
+      <div class="val ${valClass}" ${lenStyle(remaining)} data-count="${escapeHtml(remaining)}" data-count-key="sum-budget" data-count-fmt="neg">${over ? "-" : ""}${fmtMoney(remaining)}원</div>
       <div class="pbar budget-pbar"><div class="pfill" style="width:${barPct}%;background:${barColor}"></div></div>
       <div class="sub">${subText}</div>
     </div>`;
@@ -339,7 +343,7 @@ function renderWeddingBanner() {
   }).join(" · ");
   const more = upcoming.length > 3 ? ` 외 ${upcoming.length - 3}건` : "";
 
-  el.innerHTML = `${icon("ring")}<span>이번 달 결혼 일정 ${upcoming.length}건 — ${list}${more}</span>`;
+  el.innerHTML = `${icon("heart")}<span>이번 달 결혼 일정 ${upcoming.length}건 — ${list}${more}</span>`;
   el.classList.remove("hidden");
 }
 
@@ -397,8 +401,15 @@ function setupViewNav() {
   });
 }
 
+// 스크롤하는 상자는 데스크톱에서는 .view-container, 휴대폰에서는 .main-content다 (style.css)
+function scrollToTop() {
+  document.querySelectorAll(".main-content, .view-container").forEach(el => { el.scrollTop = 0; });
+}
+
 function switchView(view) {
   state.currentView = view;
+  // 새 화면은 맨 위부터 — 예전에는 긴 목록 아래쪽에서 탭을 옮기면 옮긴 화면도 중간부터 보였다
+  scrollToTop();
   // 결혼 탭은 월 로드와 무관하게 따로 읽으므로, 들어올 때마다 최신본을 다시 받게 표시
   if (view === "wedding") markWeddingStale();
 

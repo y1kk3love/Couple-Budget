@@ -249,7 +249,8 @@ a:focus-visible {
 
 /* ── 메인 콘텐츠 ── */
 /* height 고정 → .view-container가 내부 스크롤을 담당하고
-   헤더·요약바는 항상 화면에 남는다 (min-height면 body 전체가 스크롤됨) */
+   헤더·요약바는 항상 화면에 남는다 (min-height면 body 전체가 스크롤됨).
+   휴대폰(≤768px)은 다르다: .main-content가 스크롤하고 헤더만 남는다 — 아래 반응형 블록 */
 .main-content {
   margin-left: var(--sidebar-w);
   flex: 1; display: flex; flex-direction: column;
@@ -1456,20 +1457,34 @@ a:focus-visible {
   .sidebar.open + .sidebar-scrim { opacity: 1; pointer-events: auto; }
   .sidebar.open { transform: translateX(0); }
   .mobile-menu-btn { display: flex; }
-  .main-content { margin-left: 0; padding-bottom: 70px; }
+  /* 휴대폰에서는 화면 전체(.main-content)가 스크롤하고 월 이동 헤더만 위에 남는다. 예전에는 요약 카드와
+     결혼 배너까지 늘 붙어 있어 내용이 화면의 61%만 썼다 — 이제 내용과 함께 올라간다.
+     scroll-padding: 저장한 행을 화면 안으로 가져올 때(scrollIntoView) 헤더·하단 탭에 가리지 않게 */
+  .main-content { margin-left: 0; overflow: hidden auto; scroll-padding: 72px 0 88px; }
+  .main-content > * { flex-shrink: 0; }
   .mobile-tabs { display: grid; }
-  /* 요약 카드를 한 줄 가로 스크롤로 — 세로 공간 절약 */
+  /* 요약 카드를 한 줄 가로 스크롤로 — 세로 공간 절약. 한 화면에 두 장이 온전히 들어간다:
+     (잔액 · 예산) → 넘기면 (수입·지출 · 누적). 셋째 카드는 12px만 걸쳐 보여 넘길 수 있음을 알린다.
+     예전에는 예산 카드가 화면 오른쪽에서 글자 중간에 잘렸다.
+     --two = 두 카드가 나눠 쓰는 폭: 화면 − 왼쪽 여백 16 − 간격 10×2 − 셋째 카드 12 */
   .summary-bar {
+    --two: calc(100vw - 48px);
     display: flex; overflow-x: auto; gap: 10px; padding: 1rem 1rem 2px;
     -webkit-overflow-scrolling: touch; scrollbar-width: none;
-    /* 넘길 때 카드 단위로 멈춤 — 둘째 카드(예산)가 오른쪽에 걸쳐 보여 넘길 수 있음을 알린다 */
     scroll-snap-type: x mandatory; scroll-padding-inline: 1rem;
   }
   .summary-bar::-webkit-scrollbar { display: none; }
-  .sum-card { flex: 0 0 auto; min-width: 146px; scroll-snap-align: start; }
-  .sum-card.hero { min-width: 200px; }
-  .budget-card { min-width: 230px; }
-  .view-container { padding: 1rem; }
+  .sum-card { flex: 0 0 calc(var(--two) / 2); min-width: 0; padding: 0.875rem; }
+  .sum-card.hero { flex-basis: calc(var(--two) * 0.54); }
+  .budget-card { flex-basis: calc(var(--two) * 0.46); }
+  .sum-card.hero, .sum-card.duo { scroll-snap-align: start; }
+  .sum-card .val, .duo-val { white-space: nowrap; }
+  .sum-card .val { font-size: 1.1rem; }
+  .sub-long { display: none; }
+  .view-container {
+    flex: 1 0 auto; overflow: visible;
+    padding: 1rem 1rem calc(86px + env(safe-area-inset-bottom)); /* 아래는 하단 탭 높이만큼 비운다 */
+  }
   .stats-grid { grid-template-columns: 1fr; }
   .wd-banner { margin: 8px 1rem 0; }
   /* 좁은 헤더가 화면 밖으로 넘치지 않도록 (375px에서 432px까지 넘쳐 가져오기가 잘렸다):
@@ -1497,24 +1512,37 @@ a:focus-visible {
   .header-left { gap: 4px; }
   .month-nav { gap: 0; }
 }
+/* 휴대폰 요약 카드의 금액 — 글자 수(--len, app.js)와 카드 폭(cqi)으로 크기를 정해 한 줄에 맞춘다 */
+@supports (width: 1cqi) {
+  @media (max-width: 768px) {
+    .sum-card { container-type: inline-size; }
+    .sum-card .val { font-size: min(1.3rem, calc(100cqi / (var(--len, 12) * 0.6))); }
+    .sum-card.hero .val { font-size: min(1.6rem, calc(100cqi / (var(--len, 12) * 0.6))); }
+    .budget-card .budget-unset-val { font-size: 0.95rem; }
+    .duo-val { font-size: min(0.95rem, 11.4cqi); }
+  }
+}
 @media (max-width: 480px) {
-  .cal-cell { min-height: 58px; padding: 4px; position: relative; }
-  /* 좁은 화면에서는 지출만 표시 — 수입은 우상단 파란 점으로 축약 */
-  .cal-inc { display: none; }
-  .cal-exp { font-size: 0.75rem; white-space: nowrap; letter-spacing: -0.02em; }
-  /* 좁은 칸에서는 일정 이름이 한 글자에서 잘린다 — 반지 표시만 남긴다 (이름은 아래 그날 내역에) */
+  .cal-cell { min-height: 58px; padding: 4px 2px 5px 3px; position: relative; }
+  /* 좁은 칸에도 수입·지출을 모두 금액으로 — 예전에는 수입이 설명 없는 파란 점으로만 나왔다 */
+  .cal-day-name { padding: 0.55rem 0; }
+  .day-num-wrap { margin-bottom: 2px; }
+  .cal-amounts { gap: 0; }
+  .cal-inc, .cal-exp { font-size: 0.75rem; white-space: nowrap; letter-spacing: -0.03em; }
+  /* 좁은 칸에서는 일정 이름이 한 글자에서 잘린다 — 하트 표시만 남긴다 (이름은 아래 그날 내역에) */
   .cal-event-text { display: none; }
-  .cal-event { text-align: center; }
-  /* 좁은 칸에선 부호를 눈으로는 숨긴다 — 빨강이 곧 지출이고 수입은 점으로 따로 표시된다.
+  .cal-event { position: absolute; top: 5px; right: 4px; margin: 0; line-height: 1.5; } /* 날짜 옆 — 줄을 따로 차지하지 않게 */
+  /* 좁은 칸에선 지출의 − 부호를 눈으로는 숨긴다 — 수입에만 +가 붙어 색을 보지 않아도 구분된다.
      화면 낭독기는 계속 읽도록 display:none 대신 시각적으로만 숨김 */
-  .cal-sign {
+  .cal-exp .cal-sign {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip: rect(0 0 0 0); white-space: nowrap;
   }
-  .cal-cell:has(.cal-inc)::after {
-    content: ""; position: absolute; top: 6px; right: 6px;
-    width: 5px; height: 5px; border-radius: 50%; background: var(--income);
-  }
+}
+/* 아주 좁은 폰(320px, 칸 41px): "+290만"이 옆 칸 금액에 닿지 않게 */
+@media (max-width: 350px) {
+  .cal-cell { padding-inline: 2px 0; }
+  .cal-inc { letter-spacing: -0.07em; }
 }
 
 /* ── 터치 기기 누름 영역 (WCAG 2.5.5 · Apple HIG 권장 44px) ──

@@ -108,7 +108,7 @@ export default async function ({ variant }) {
   __remote("transactions", "t08s", tx("t08 스크롤", 777, 10));
   __remote("transactions", "t08s2", tx("t08 스크롤 짝", 778, 10)); // 같은 날 한 건 더 — 카드가 남아 행만 유령이 된다
   await __wait(300); await __settle();
-  const vc = document.querySelector(".view-container");
+  const vc = document.querySelector(innerWidth <= 768 ? ".main-content" : ".view-container"); // 스크롤하는 상자 (style.css)
   const srow = rows().find(r => r.textContent.includes("t08 스크롤") && !r.textContent.includes("짝"));
   if (srow) {
     vc.scrollTop = 300;
