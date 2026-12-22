@@ -32,6 +32,10 @@ let segment = "budget"; // "budget" | "settle" | "events" | "checklist" | "vendo
 let budgetMode   = null; // null | "order" | "category"
 let statusFilter = "";   // "" = 전체, 아니면 진행 상태 이름
 const MANY_ITEMS = 12;
+// 분류별 보기에서 펼친 분류 ID — null이면 항목 수로 정한다 (많으면 모두 접음, 적으면 모두 펼침).
+// 항목 40개를 모두 펼치면 휴대폰에서 화면 6.5개 길이라 원하는 분류를 찾기 어려웠다.
+let openCats = null; // null | Set
+const isCatOpen = id => (openCats ? openCats.has(id) : state.wedding.items.length <= MANY_ITEMS);
 let loaded  = false;    // 최초 로드 완료 여부 — 전에는 이것만 있어 페이지를 새로 열기 전까지 다시 읽지 않았다
 let stale   = false;    // 탭에 다시 들어왔음 — 캐시로 먼저 그리고 뒤에서 새로 읽는다
 
@@ -49,6 +53,12 @@ const SEGMENTS = [
   { id: "memo",      label: "메모" },
 ];
 const ENABLED = new Set(["budget", "settle", "events", "checklist", "vendors", "files", "memo"]);
+
+// 항목을 저장한 뒤 그 항목이 든 분류를 펼친다 — 접힌 채면 방금 저장한 항목이 어디로 갔는지 보이지 않는다
+export function openWeddingCategory(id) {
+  if (isCatOpen(id)) return;
+  openCats = new Set(openCats ?? []).add(id);
+}
 
 // 외부(메인 화면 배너)에서 특정 세그먼트를 열도록 지정할 때 사용
 export function setWeddingSegment(seg) {
@@ -333,10 +343,28 @@ function renderBudgetSegment() {
       const cat     = getWeddingCategory(id);
       const planned = list.reduce((sum, it) => sum + (Number(it.planned) || 0), 0);
       const spent   = list.reduce((sum, it) => sum + itemSpent(it), 0);
+      const settled = list.reduce((sum, it) => sum + itemSettled(it), 0);
+      // 상태로 걸러 볼 때는 찾는 항목이 바로 보이게 모두 펼친다 (접기 버튼 없음)
+      const fold = !statusFilter;
+      const open = !fold || isCatOpen(id);
+      const over = planned > 0 && spent > planned;
+      const color = over ? "var(--expense)" : cat.color;
+      const width = v => (planned > 0 ? Math.min(100, Math.round(v / planned * 100)) : 0);
+      const title = `<span class="wd-cat-name"><i class="plan-dot" style="background:${cat.color}"></i>${escapeHtml(cat.name)} <span class="wd-cat-count">${list.length}</span></span>
+            <span class="date-total${over ? " over" : ""}">${fmtMoney(spent)}원 / ${fmtMoney(planned)}원</span>`;
+      const head = fold
+        ? `<div class="wd-cat-head" data-wd-cat="${escapeHtml(id)}" role="button" tabindex="0" aria-expanded="${open}">
+            ${title}<span class="wd-cat-chev">${icon("chevron", 16)}</span>
+          </div>`
+        : `<div class="wd-cat-head static">${title}</div>`;
+      // 접혀 있을 때는 합계 막대로 진행을 보여 준다 (펼치면 항목마다 막대가 있어 뺀다)
+      const inner = open
+        ? list.map(it => renderBudgetRow(it, { drag: false, today })).join("")
+        : `<div class="pbar wd-pbar-layered wd-cat-bar"><div class="pfill wd-fill-spent" style="width:${width(spent)}%;background:${color}"></div><div class="pfill" style="width:${width(settled)}%;background:${color}"></div></div>`;
       return `
-        <div class="list-group wd-cat-group" data-flip-key="wdcat/${escapeHtml(id)}">
-          <div class="list-date-header"><span>${escapeHtml(cat.name)} <span class="wd-cat-count">${list.length}</span></span><span class="date-total">${fmtMoney(spent)}원 / ${fmtMoney(planned)}원</span></div>
-          ${list.map(it => renderBudgetRow(it, { drag: false, today })).join("")}
+        <div class="list-group wd-cat-group ${open ? "open" : ""}" data-flip-key="wdcat/${escapeHtml(id)}" ${open ? "" : `data-holds="${escapeHtml(list.map(it => it.id).join(" "))}"`}>
+          ${head}
+          ${inner}
         </div>`;
     }).join("");
   } else {
@@ -348,9 +376,15 @@ function renderBudgetSegment() {
   const legend = items.some(it => itemSpent(it) > 0)
     ? `<div class="wd-legend" aria-hidden="true"><span><i class="solid"></i>정산 완료</span><span><i class="hatch"></i>아직 정산 안 함</span></div>`
     : "";
+  // 모두 펼치기/접기 — 분류 카드가 둘 이상이고 걸러 보는 중이 아닐 때
+  const usedCats = [...new Set(items.map(it => it.category))];
+  const allOpen  = usedCats.every(isCatOpen);
+  const foldAll  = mode === "category" && !statusFilter && usedCats.length > 1
+    ? `<button class="wd-fold-all" id="wdFoldAll">${allOpen ? "모두 접기" : "모두 펼치기"}</button>`
+    : "";
   return `
     ${toolbar}
-    ${legend}
+    ${legend || foldAll ? `<div class="wd-legend-row">${legend}${foldAll}</div>` : ""}
     <div class="fixed-list">
       ${body}${empty}
       <button class="add-fixed-btn" id="wdItemAddBtn">+ 예산 항목 추가</button>
@@ -387,6 +421,27 @@ function bindEvents(container) {
       renderWeddingView();
     })
   );
+
+  // 분류 접기·펼치기 — 다시 그린 뒤 누른 자리에 포커스를 돌려준다 (키보드로 이어서 쓸 수 있게)
+  const refold = (next, focusSel) => {
+    openCats = next;
+    animateNextRender();
+    renderWeddingView();
+    container.querySelector(focusSel)?.focus({ preventScroll: true });
+  };
+  const catIdsNow = () => [...new Set(state.wedding.items.map(it => it.category))];
+  container.querySelectorAll("[data-wd-cat]").forEach(h =>
+    h.addEventListener("click", () => {
+      const id = h.dataset.wdCat;
+      const next = new Set(catIdsNow().filter(isCatOpen));
+      if (!next.delete(id)) next.add(id);
+      refold(next, `[data-wd-cat="${CSS.escape(id)}"]`);
+    })
+  );
+  container.querySelector("#wdFoldAll")?.addEventListener("click", () => {
+    const cats = catIdsNow();
+    refold(new Set(cats.every(isCatOpen) ? [] : cats), "#wdFoldAll");
+  });
 
   container.querySelector("#wdItemAddBtn")?.addEventListener("click", () => openWeddingItemModal(null));
   container.querySelectorAll("[data-wd-item]").forEach(el =>

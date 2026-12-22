@@ -740,7 +740,9 @@ export function highlightRows(root, ids) {
   if (!root || !ids) return;
   try {
     for (const id of ids) {
-      const el = root.querySelector(`[data-flip-key="${CSS.escape(id)}"]:not(.flip-ghost)`);
+      // 접힌 분류 카드 안에 있어 보이지 않는 행이면 그 카드를 반짝인다 (data-holds = 접힌 항목 ID들)
+      const el = root.querySelector(`[data-flip-key="${CSS.escape(id)}"]:not(.flip-ghost)`)
+        ?? root.querySelector(`[data-holds~="${CSS.escape(id)}"]:not(.flip-ghost)`);
       if (!el) continue;
       el.classList.remove("m-remote");
       void el.offsetWidth; // 이미 반짝이는 중이면 처음부터 다시

@@ -1016,7 +1016,14 @@ a:focus-visible {
 /* 카드 전체가 설정 버튼이라는 표시 — 예전에는 마우스를 올려야 보이는 설명뿐이었다 */
 .wd-header-edit { position: absolute; right: 1.1rem; bottom: 1rem; font-size: 0.75rem; color: var(--text-3); }
 /* 예산 막대 읽는 법 (채운 색 = 정산 완료, 빗금 = 아직 정산 안 함) */
-.wd-legend { display: flex; gap: 14px; padding: 0 4px 8px; font-size: 0.75rem; color: var(--text-2); }
+.wd-legend-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 8px; }
+.wd-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.75rem; color: var(--text-2); }
+.wd-fold-all {
+  margin-left: auto; flex-shrink: 0; padding: 0.35rem 0.6rem; border: none; border-radius: 8px;
+  background: none; color: var(--accent); font-family: var(--font); font-size: 0.8rem; font-weight: 600; cursor: pointer;
+  transition: background calc(0.15s * var(--motion-scale)), transform calc(var(--dur-base) * var(--motion-scale)) var(--ease-spring);
+}
+.wd-fold-all:hover { background: var(--accent-bg); }
 .wd-legend i { display: inline-block; width: 18px; height: 6px; border-radius: 3px; margin-right: 5px; vertical-align: middle; background: var(--text-3); position: relative; overflow: hidden; }
 .wd-legend i.hatch::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-45deg, transparent 0 3px, var(--bg) 3px 5px); }
 .wd-header:active { transform: scale(0.99); }
@@ -1177,10 +1184,28 @@ a:focus-visible {
 /* 예산 세그먼트 — 진행 상태 칩 + 분류별/순서대로 전환 */
 .wd-budget-bar { margin-bottom: 10px; }
 /* 분류별 보기: 분류 카드 하나에 항목을 얇은 구분선으로 (목록 화면의 날짜 카드와 같은 모양) */
+.wd-cat-group { margin-bottom: 0; } /* 사이 간격은 .fixed-list의 gap이 준다 */
 .wd-cat-group .fixed-item { box-shadow: none; border-radius: 0; background: none; }
 .wd-cat-group .fixed-item + .fixed-item { border-top: 1px solid var(--border); }
 .wd-cat-group .fixed-item:hover { background: var(--surface-hover); }
 .wd-cat-count { font-weight: 500; color: var(--text-3); margin-left: 4px; }
+/* 분류 제목 — 누르면 접히고 펼쳐진다. 접힌 카드에는 합계 막대 하나만 */
+.wd-cat-head {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0.5rem 1rem;
+  font-size: 0.85rem; cursor: pointer;
+  transition: background calc(0.15s * var(--motion-scale));
+}
+.wd-cat-head.static { cursor: default; }
+.wd-cat-head:not(.static):hover { background: var(--surface-hover); }
+.wd-cat-head:not(.static):active { background: var(--surface2); }
+.wd-cat-name { display: flex; align-items: center; min-width: 0; font-weight: 600; color: var(--text); }
+.wd-cat-name .plan-dot { margin-right: 8px; }
+.wd-cat-head .date-total { margin-left: auto; font-family: var(--mono); font-size: 0.8rem; font-weight: 600; color: var(--text-2); text-align: right; }
+.wd-cat-head .date-total.over { color: var(--expense); }
+.wd-cat-chev { display: flex; color: var(--text-3); transition: transform calc(var(--dur-base) * var(--motion-scale)) var(--ease-out); }
+.wd-cat-group.open .wd-cat-chev { transform: rotate(180deg); }
+.wd-cat-group.open .wd-cat-head { border-bottom: 1px solid var(--border); }
+.wd-cat-bar { margin: 0 1rem 0.8rem; }
 .wd-item-info { margin-top: 5px; line-height: 1.5; overflow-wrap: anywhere; }
 .wd-item-next { color: var(--accent); white-space: nowrap; }
 .wd-item-next .ico { margin-right: 3px; }
@@ -1578,12 +1603,12 @@ a:focus-visible {
 
   /* 줄지어 있는 작은 칩·세그먼트 — 겉모습은 36px, 보이지 않는 영역으로 위아래 4px씩 넓혀 44px */
   .scope-btn, .sort-key-btn, .sort-dir-btn, .filter-toggle-btn,
-  .cat-chip, .preset-btn, .wd-pay-settle-full, .name-chip, .wd-split-toggle {
+  .cat-chip, .preset-btn, .wd-pay-settle-full, .name-chip, .wd-split-toggle, .wd-fold-all {
     position: relative; min-height: 36px; min-width: 44px;
   }
   .scope-btn::after, .sort-key-btn::after, .sort-dir-btn::after, .filter-toggle-btn::after,
   .cat-chip::after, .preset-btn::after, .wd-pay-settle-full::after, .wd-sheet-link::after, .name-chip::after, .wd-split-toggle::after,
-  .wd-vendor-link::after {
+  .wd-vendor-link::after, .wd-fold-all::after {
     content: ""; position: absolute; inset: -4px 0;
   }
   .wd-sheet-link, .wd-vendor-link { min-height: 36px; }

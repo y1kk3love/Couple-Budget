@@ -14,7 +14,7 @@ import {
   paymentSplit, defaultSplit, splitWithShare, splitWithPaid, applySplit
 } from "../weddingDb.js";
 import { openWeddingImportModal } from "./weddingImportModal.js";
-import { renderWeddingView } from "../views/wedding.js";
+import { renderWeddingView, openWeddingCategory } from "../views/wedding.js";
 import { ALLOWED_EMAILS } from "../../firebase.js";
 
 let editingItemId   = null;
@@ -572,6 +572,7 @@ export function setupWeddingModals() {
       showToast((itemId ? "수정되었습니다" : "추가되었습니다") + (pending === "added" ? " · 입력 중이던 결제도 함께 저장했어요" : ""));
     }
     await fetchWeddingItems();
+    if (outcome === "saved") openWeddingCategory(data.category); // 접힌 분류면 펼쳐, 저장한 항목이 보이게
     animateNextRender();
     renderWeddingView();
   });
