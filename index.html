@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- viewport-fit=cover: 홈 화면 앱으로 열었을 때 화면 끝까지 쓰고, 노치·홈 막대 자리는 style.css의 --safe-*로 비운다 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>우리 가계부</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
   <!-- Pretendard는 Google Fonts에 없어 기존 링크는 무효였음 — jsdelivr CDN에서 로드 -->
@@ -12,6 +13,10 @@
   <link rel="stylesheet" href="style.css" />
   <meta name="theme-color" content="#f2f4f6" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#17171c" media="(prefers-color-scheme: dark)" />
+  <!-- 홈 화면에 추가 — 이름·아이콘·주소창 없는 화면 -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="가계부" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%231b64da'/><path d='M17.3 7.7a3.2 3.2 0 0 0-4.5 0l-.8.8-.8-.8a3.2 3.2 0 0 0-4.5 4.5l5.3 5.3 5.3-5.3a3.2 3.2 0 0 0 0-4.5z' fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round'/></svg>">
 </head>
 <body>

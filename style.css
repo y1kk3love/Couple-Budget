@@ -206,11 +206,16 @@ a:focus-visible {
 .login-note { font-size: 0.8rem; color: var(--text-3); margin-top: 1rem; }
 
 /* ── 앱 레이아웃 ── */
-.app { display: flex; min-height: 100vh; }
+/* 노치·상태 표시줄·홈 막대 자리 (index.html의 viewport-fit=cover와 짝). 없는 기기에서는 모두 0 */
+.app {
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+  display: flex; min-height: 100vh;
+}
 
 /* ── 사이드바 ── */
 .sidebar {
-  width: var(--sidebar-w); background: var(--surface);
+  width: calc(var(--sidebar-w) + var(--safe-l)); padding: var(--safe-t) 0 0 var(--safe-l); background: var(--surface);
   border-right: 1px solid var(--border);
   display: flex; flex-direction: column;
   position: fixed; top: 0; left: 0; height: 100vh;
@@ -252,7 +257,7 @@ a:focus-visible {
    헤더·요약바는 항상 화면에 남는다 (min-height면 body 전체가 스크롤됨).
    휴대폰(≤768px)은 다르다: .main-content가 스크롤하고 헤더만 남는다 — 아래 반응형 블록 */
 .main-content {
-  margin-left: var(--sidebar-w);
+  margin-left: calc(var(--sidebar-w) + var(--safe-l)); padding-right: var(--safe-r);
   flex: 1; display: flex; flex-direction: column;
   height: 100vh; height: 100dvh; overflow: hidden;
 }
@@ -260,7 +265,7 @@ a:focus-visible {
 /* ── 헤더 ── */
 .main-header {
   background: var(--surface); border-bottom: 1px solid var(--border);
-  padding: 0.875rem 1.5rem;
+  padding: calc(0.875rem + var(--safe-t)) 1.5rem 0.875rem;
   display: flex; align-items: center; justify-content: space-between;
   position: sticky; top: 0; z-index: 50;
 }
@@ -1405,7 +1410,7 @@ a:focus-visible {
 
 /* ── 토스트 ── */
 .toast {
-  position: fixed; bottom: 5rem; left: 50%; transform: translateX(-50%);
+  position: fixed; bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
   background: var(--text); color: var(--bg); padding: 0.75rem 1.4rem;
   border-radius: 22px; font-size: 0.85rem; font-weight: 500; z-index: 300;
   /* 긴 안내는 줄을 바꾼다 — 예전에는 한 줄 고정이라 30자가 넘는 안내(가장 중요한 것들)가 폰 화면 밖으로 잘렸다 */
@@ -1518,7 +1523,7 @@ a:focus-visible {
   /* 휴대폰에서는 화면 전체(.main-content)가 스크롤하고 월 이동 헤더만 위에 남는다. 예전에는 요약 카드와
      결혼 배너까지 늘 붙어 있어 내용이 화면의 61%만 썼다 — 이제 내용과 함께 올라간다.
      scroll-padding: 저장한 행을 화면 안으로 가져올 때(scrollIntoView) 헤더·하단 탭에 가리지 않게 */
-  .main-content { margin-left: 0; overflow: hidden auto; scroll-padding: 72px 0 88px; }
+  .main-content { margin-left: var(--safe-l); overflow: hidden auto; scroll-padding: calc(72px + var(--safe-t)) 0 calc(88px + var(--safe-b)); }
   .main-content > * { flex-shrink: 0; }
   .mobile-tabs { display: grid; }
   /* 요약 카드를 한 줄 가로 스크롤로 — 세로 공간 절약. 한 화면에 두 장이 온전히 들어간다:
@@ -1560,6 +1565,9 @@ a:focus-visible {
     padding-bottom: env(safe-area-inset-bottom);
     animation: m-sheet-up calc(var(--dur-sheet) * var(--motion-scale)) var(--ease-sheet) backwards; /* iOS 시트: 화면 아래에서 끝까지 올라온다 */
   }
+  /* 저장 버튼 줄은 스크롤해도 아래에 붙어 있다 — 홈 막대 자리를 이 줄이 직접 비운다 (시트 여백에 두면 버튼이 막대에 겹친다) */
+  .modal:has(> .modal-footer > :not(.hidden)) { padding-bottom: 0; }
+  .modal-footer { padding-bottom: max(1.5rem, calc(0.75rem + env(safe-area-inset-bottom, 0px))); }
   /* 확인 다이얼로그는 바텀시트가 아니라 가운데 유지 */
   .modal-overlay.confirm-overlay { align-items: center; padding: 1.5rem; }
 }
