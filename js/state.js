@@ -9,6 +9,8 @@ const state = {
   currentMonth:  now.getMonth() + 1,
   currentView:   "calendar",
   currentUser:   null,
+  // 지금 화면이 이 기기에 저장해 둔 내용이면 { at, accum } — 서버본이 오면 null (snapshot.js)
+  saved:         null,
   transactions:  [],
   // transactions가 어느 달의 조회 결과인지 ("YYYY-MM") — 고정비 적용이 다른 달 목록으로
   // 적용 여부를 잘못 판단하지 않도록 fetchTransactions가 함께 기록한다

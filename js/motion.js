@@ -320,6 +320,11 @@ function clearEntrance(view) {
   view.classList.remove("entering", "first", "dir-next", "dir-prev");
 }
 
+// 등장 도중 내용을 새로 바꿀 때 — 표시가 남아 있으면 새로 그린 행이 처음부터 다시 떠오른다
+export function endEntrance(view) {
+  if (view?.classList.contains("entering")) clearEntrance(view);
+}
+
 export function playEntrance(view, dir = 0, { first = false } = {}) {
   layoutArmed = false; // 탐색이면 등장이 우선 — 목록 자리 이동은 하지 않는다
   if (!view || reducedMotion()) return;

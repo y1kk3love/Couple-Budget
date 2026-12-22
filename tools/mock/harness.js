@@ -3,6 +3,11 @@
 // 검사 파일은 tools/mock/checks/<이름>.js — default export 함수가 { pass, failures, info }를 돌려준다
 window.__appUrl = p => new URL("../../" + p, import.meta.url).href; // 저장소 루트 기준 주소 (앱과 같은 모듈 인스턴스를 얻는다)
 
+// 지난번에 저장된 화면(js/snapshot.js)이 남아 있으면 URL 옵션과 다른 내용이 먼저 보인다 — ?saved=1일 때만 남긴다
+if (new URLSearchParams(location.search).get("saved") !== "1") {
+  try { localStorage.removeItem("couple-budget-saved-mock"); } catch { /* ?nostorage=1 */ }
+}
+
 // document·window에 걸린 리스너 기록 (예: iOS :active용 touchstart)
 window.__listenersLog = [];
 const origAdd = EventTarget.prototype.addEventListener;

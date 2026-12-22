@@ -3,7 +3,7 @@
 // ================================================================
 
 import state from "./state.js";
-import { fmtMoney, showToast, showConfirm, todayStr, downloadCSV, escapeHtml, hasUnsavedInput, setupAmountHints, icon } from "./utils.js";
+import { fmtMoney, showToast, showConfirm, todayStr, downloadCSV, escapeHtml, hasUnsavedInput, setupAmountHints, icon, ymKey } from "./utils.js";
 import { getCategoryInfo } from "./constants.js";
 import {
   fetchTransactions, fetchFixedItems,
@@ -29,8 +29,9 @@ import { setupWeddingFileModal, resetWeddingFileUI } from "./modals/weddingFileM
 import { fetchWeddingEvents } from "./weddingDb.js";
 import { startSync } from "./sync.js";
 import { setupBackup } from "./backup.js";
+import { saveSnapshot, applySnapshot, clearSnapshot, contentKey } from "./snapshot.js";
 import {
-  playEntrance, slideLabel, rollNumber, animateWidth, setupSegmentThumbs, setupSheetDrag, setupTouchFeedback,
+  playEntrance, endEntrance, slideLabel, rollNumber, animateWidth, setupSegmentThumbs, setupSheetDrag, setupTouchFeedback,
   highlightRows, setupOverlayGuard, isOverlayDirty, setupBackToClose, layerOpened, layerClosed
 } from "./motion.js";
 
@@ -63,16 +64,21 @@ export async function initApp() {
   // 실시간 동기화 시작 (로그아웃 시 auth.js가 멈춘다). 조회보다 먼저 걸어 두면
   // 누적 잔액용 전체 조회를 리스너의 첫 스냅샷이 대신한다.
   startSync();
+  // 지난번에 본 이번 달 화면이 이 기기에 있으면 먼저 보여 주고, 그 사이 최신본을 읽는다
+  if (showSaved()) setTimeout(renderSavedNote, SAVED_NOTE_MS);
   // 결혼 일정은 메인 화면 배너·달력 마커에 쓰여 로그인 시 1회 미리 로드
   // (다른 결혼 데이터는 탭 진입 시 로드 — 이 예외는 CLAUDE.md에 문서화)
-  await fetchWeddingEvents();
-  await loadAllData();
+  await loadAllData(fetchWeddingEvents());
 }
 
 // ── 로그아웃 정리 (auth.js가 호출) ─────────────────────────────
 // 모듈 상태와 DOM은 로그아웃해도 남는다. 같은 브라우저에서 상대가 로그인했을 때
 // 내가 쓰던 초안·입력이 보이거나 상대 이름으로 저장되지 않도록 비운다.
 export function resetSessionUI() {
+  clearSnapshot(); // 로그아웃한 기기에는 저장본을 남기지 않는다
+  state.saved = null;
+  loadError = null;
+  loadedYM = null;
   resetPlanEdit();
   resetMemoDraft();
   resetWeddingFileUI(); // 고른 파일·열어 둔 서류를 놓아준다
@@ -110,8 +116,11 @@ let loadSeq = 0;
 // 마지막 로드 실패 원인 — 있으면 월 화면 대신 오류 안내와 "다시 시도"를 보인다.
 // (빈 화면을 그리면 "내역이 하나도 없다"로 오해하게 된다)
 let loadError = null;
+// 서버본으로 다 읽은 달 ("YYYY-MM") — 읽는 도중의 섞인 내용을 저장하지 않도록 본다
+let loadedYM = null;
 
-async function loadAllData() {
+// alongside: 함께 기다릴 조회 (로그인 직후의 결혼 일정)
+async function loadAllData(alongside = null) {
   const seq = ++loadSeq;
   const year = state.currentYear, month = state.currentMonth;
   try {
@@ -120,6 +129,7 @@ async function loadAllData() {
       fetchFixedItems(),
       fetchBudget(),
       fetchBudgetPlans(),
+      alongside,
     ]);
     if (seq !== loadSeq) return; // 그 사이 더 최신 로드가 시작됨
     await applyFixedItemsToMonth(year, month);
@@ -128,13 +138,57 @@ async function loadAllData() {
     if (seq !== loadSeq) return;
     console.error("데이터 로드 실패:", err);
     loadError = err;
+    if (showSaved()) return; // 이번 달이면 마지막으로 본 내용이라도 보여 준다
+    state.saved = null;
     showToast("데이터를 불러오지 못했어요");
     renderAll();
     return;
   }
   if (seq !== loadSeq) return;
+  const wasSaved = state.saved;
   loadError = null;
+  loadedYM = ymKey(year, month);
+  state.saved = null;
+  if (wasSaved && pendingEntrance === null) {
+    const view = document.getElementById(`view-${state.currentView}`);
+    // 저장본과 같으면 화면을 그대로 둔다 — 다시 그리면 떠오르던 카드가 끊긴다. 입력 중이어도 건드리지 않는다
+    if (contentKey() === shownKey || hasUnsavedInput(view)) {
+      renderSavedNote();
+      if (!MONTHLESS_VIEWS[state.currentView]) renderSummary();
+      renderWeddingBanner();
+      return;
+    }
+    endEntrance(view);
+  }
   renderAll();
+}
+
+// ── 저장해 둔 화면 (snapshot.js) ──────────────────────────────
+
+const SAVED_NOTE_MS = 3000; // 최신본이 금방 오면 안내를 띄우지 않는다
+let shownKey = null;        // 저장본으로 그린 화면의 서명
+
+function showSaved() {
+  if (!applySnapshot()) return false;
+  shownKey = contentKey();
+  renderAll();
+  return true;
+}
+
+// 지금 보는 것이 저장본임을 알리는 한 줄 — 최신본을 못 읽었거나, 읽는 데 오래 걸릴 때
+function renderSavedNote() {
+  const el = document.getElementById("savedNote");
+  el.classList.toggle("hidden", !state.saved);
+  if (!state.saved) { el.innerHTML = ""; return; }
+  const d = new Date(state.saved.at);
+  const when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  el.innerHTML = loadError
+    ? `<span>연결이 끊겨 ${when}에 본 내용이에요. 지금은 수정할 수 없어요.</span><button type="button" id="savedRetryBtn">다시 시도</button>`
+    : `<span>${when}에 본 내용이에요. 최신 내용을 불러오는 중…</span>`;
+  el.querySelector("#savedRetryBtn")?.addEventListener("click", e => {
+    e.currentTarget.disabled = true;
+    loadAllData();
+  });
 }
 
 // 로드 실패 안내 — 월 이동이나 "다시 시도"로 다시 로드한다
@@ -160,11 +214,13 @@ function renderLoadError(container) {
 export function renderAll() {
   applyViewChrome();
   // 월과 무관한 화면에서는 요약 바가 숨겨져 있으므로 계산하지 않는다 (돌아오면 다시 그림)
-  document.querySelector(".main-content").classList.toggle("load-failed", !!loadError);
-  if (!MONTHLESS_VIEWS[state.currentView] && !loadError) renderSummary();
+  const failed = loadError && !state.saved;
+  document.querySelector(".main-content").classList.toggle("load-failed", !!failed);
+  if (loadError || !state.saved) renderSavedNote(); // 읽는 중이면 SAVED_NOTE_MS 뒤에 띄운다
+  if (!MONTHLESS_VIEWS[state.currentView] && !failed) renderSummary();
   renderWeddingBanner();
   // 월 데이터 로드가 실패한 상태면 월 화면 대신 안내 (예산안·결혼은 각자 따로 읽으므로 그대로 그림)
-  if (loadError && !MONTHLESS_VIEWS[state.currentView]) {
+  if (failed && !MONTHLESS_VIEWS[state.currentView]) {
     renderLoadError(document.getElementById(`view-${state.currentView}`));
   } else {
     switch (state.currentView) {
@@ -230,13 +286,17 @@ async function renderSummary() {
     .reduce((s, t) => s + t.amount, 0);
   const balance = totalIncome - totalExpense;
   // 누적 잔액은 전체 거래를 읽어야 해서 오프라인이면 실패한다 — 요약 바 전체가 멈추지 않게 그 칸만 비운다
-  let accum = null;
-  try {
-    accum = await calcAccumulatedBalance();
-  } catch (err) {
-    console.error("누적 잔액 계산 실패:", err);
+  let accum = state.saved?.accum ?? null; // 저장해 둔 화면이면 그때의 값
+  if (!state.saved) {
+    try {
+      accum = await calcAccumulatedBalance();
+    } catch (err) {
+      console.error("누적 잔액 계산 실패:", err);
+    }
   }
   if (seq !== summarySeq) return; // 더 최신 렌더가 시작됨 — 낡은 결과로 덮지 않는다
+  // 이번 달을 서버본으로 다 읽었으면 다음에 열 때 먼저 보여 줄 수 있게 이 기기에 남긴다
+  if (accum !== null && !loadError && loadedYM === ymKey(state.currentYear, state.currentMonth)) saveSnapshot(accum);
   const accumTotal = (accum ?? 0) + balance;
 
   const balanceClass = balance > 0 ? "income" : balance < 0 ? "expense" : "neutral";

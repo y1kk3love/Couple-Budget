@@ -11,10 +11,12 @@ import {
   applyFixedItemsToMonth, fetchTransactions
 } from "../db.js";
 import { renderAll } from "../app.js";
+import { blockedWhileSaved } from "../snapshot.js";
 
 // ── 열기 ──────────────────────────────────────────────────────
 
 export function openFixedEditModal(id) {
+  if (blockedWhileSaved()) return;
   const item = id ? state.fixedItems.find(f => f.id === id) : null;
 
   document.getElementById("fixedEditTitle").textContent = id ? "고정비 수정" : "고정비 추가";

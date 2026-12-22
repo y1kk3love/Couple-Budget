@@ -7,6 +7,7 @@ import { openOverlay, closeOverlay } from "../motion.js";
 import { showToast, showConfirm, setupAmountPresets, runWrite } from "../utils.js";
 import { saveBudget, saveMonthBudget, deleteBudget, deleteMonthBudget } from "../db.js";
 import { renderAll } from "../app.js";
+import { blockedWhileSaved } from "../snapshot.js";
 
 function currentYM() {
   return `${state.currentYear}-${String(state.currentMonth).padStart(2, "0")}`;
@@ -15,6 +16,7 @@ function currentYM() {
 // ── 열기/닫기 ─────────────────────────────────────────────────
 
 export function openBudgetModal() {
+  if (blockedWhileSaved()) return;
   const hasOverride = state.budgetMonths?.[currentYM()] != null;
 
   document.getElementById("budgetAmount").value = state.budget ?? "";

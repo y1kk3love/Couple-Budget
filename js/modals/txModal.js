@@ -11,6 +11,7 @@ import {
   updateCategoryByName, countCategoryTargets, moveFixedTransaction, fetchAllTransactions
 } from "../db.js";
 import { renderAll } from "../app.js";
+import { blockedWhileSaved } from "../snapshot.js";
 import { selectCalendarDate } from "../views/calendar.js";
 
 let editingTxId = null;
@@ -67,6 +68,7 @@ export function openAddModal(dateStr = null) {
 
 // tx: 현재 달 state에 없는 거래(전체 기간 목록)를 열 때 직접 전달
 export function openEditModal(id, tx = null) {
+  if (blockedWhileSaved()) return;
   const t = tx ?? state.transactions.find(t => t.id === id);
   if (!t) return;
 
