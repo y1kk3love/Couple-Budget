@@ -7,7 +7,7 @@
 // ================================================================
 
 import { db } from "../firebase.js";
-import { onSnapshot, collection, doc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { onSnapshot, collection, doc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import state from "./state.js";
 import {
   watchTransactions, unwatchTransactions,

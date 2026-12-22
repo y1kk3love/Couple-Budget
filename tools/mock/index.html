@@ -14,7 +14,7 @@
   <script>
     (async () => {
       const root = new URL("../../", location.href); // 저장소 루트 (GitHub Pages 하위 경로에서도 동작)
-      const SDK = "https://www.gstatic.com/firebasejs/10.12.0/firebase-";
+      const SDK = "https://www.gstatic.com/firebasejs/13.5.1/firebase-";
       const map = { imports: {
         [SDK + "app.js"]:       new URL("tools/mock/sdk-app.js", root).href,
         [SDK + "auth.js"]:      new URL("tools/mock/sdk-auth.js", root).href,

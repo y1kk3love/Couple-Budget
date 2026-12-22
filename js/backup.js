@@ -7,7 +7,7 @@
 // ================================================================
 
 import { db } from "../firebase.js";
-import { collection, doc, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { collection, doc, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import state from "./state.js";
 import { showToast, todayStr, downloadFile } from "./utils.js";
 

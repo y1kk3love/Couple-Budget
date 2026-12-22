@@ -8,7 +8,7 @@
 import { db } from "../firebase.js";
 import {
   collection, doc, addDoc, updateDoc, deleteDoc, getDocs, getDoc, setDoc, writeBatch, Bytes
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import state from "./state.js";
 import { WEDDING_PERIODS, WEDDING_CHECKLIST_TEMPLATE } from "./constants.js";
 import { checkFile, safeMime, splitBytes, joinBytes, chunkId, fileFromDoc, sortFiles } from "./weddingFileCalc.js";

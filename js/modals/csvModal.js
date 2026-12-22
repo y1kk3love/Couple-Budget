@@ -4,7 +4,7 @@
 // ================================================================
 
 import { db } from "../../firebase.js";
-import { doc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { doc, writeBatch } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import state from "../state.js";
 import { openOverlay, closeOverlay } from "../motion.js";
 import { showToast, fmtMoney, escapeHtml } from "../utils.js";

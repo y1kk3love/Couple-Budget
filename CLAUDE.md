@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Running the app
 
-There is **no build step**. The app is plain ES modules served as static files; Firebase SDKs are loaded directly from `https://www.gstatic.com/firebasejs/10.12.0/`. ES modules won't load over `file://`, so `index.html` must be served over HTTP.
+There is **no build step**. The app is plain ES modules served as static files; Firebase SDKs are loaded directly from `https://www.gstatic.com/firebasejs/13.5.1/`. ES modules won't load over `file://`, so `index.html` must be served over HTTP.
 
 **Probe the environment before relying on a runtime.** On the machine this repo lives on, Node 24 (`node`, `npx`) and Python 3.12 are on PATH in both the Bash and PowerShell tools (verified 2026-10-06; a 2026-09-11 session used `node --check` and `npx http-server` here too). A 2026-09-12 session recorded that *neither* existed, so the owner evidently works from more than one environment — run `node --version` first instead of assuming either way. The dependency-free PowerShell static server in the repo works everywhere (verified 2026-10-06: correct MIME types, 404 for missing files):
 

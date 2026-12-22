@@ -8,7 +8,7 @@ import {
   addDoc, updateDoc, deleteDoc,
   getDocs, getDoc, setDoc, writeBatch,
   query, where, orderBy, deleteField, onSnapshot
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import state from "./state.js";
 import { ymKey } from "./utils.js";
 

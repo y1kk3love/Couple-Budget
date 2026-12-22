@@ -23,7 +23,15 @@ export function setupAuth() {
   });
 
   // 로그아웃 버튼
-  document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+  // 브라우저 저장소가 막혀 있으면 signOut이 실패로 끝난다 — 로그아웃된 줄 알고 자리를 뜨지 않게 알린다
+  document.getElementById("logoutBtn").addEventListener("click", async () => {
+    try {
+      await signOut(auth);
+    } catch (err) {
+      console.error("로그아웃 실패:", err);
+      showToast("로그아웃하지 못했어요. 다시 시도해주세요");
+    }
+  });
 
   // 인증 상태 감지
   onAuthStateChanged(auth, async user => {
