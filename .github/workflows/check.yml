@@ -1,0 +1,28 @@
+# 올릴 때마다 문법 검사와 Node 테스트를 돌린다 (의존성이 없어 설치 단계는 없다).
+# Pages 배포는 이 결과를 기다리지 않는다 — 실패하면 GitHub가 메일로 알려 주니, 고쳐서 다시 올린다.
+name: 검사
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: 문법 검사
+        run: npm run check
+      - name: 테스트
+        run: npm test
