@@ -11,7 +11,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getFirestore } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 // ↓↓↓ 여기를 본인 Firebase 설정으로 교체 ↓↓↓
-  const firebaseConfig = {
+export const firebaseConfig = {
     apiKey: "AIzaSyBQRCS2hiy_0B1kU0LXirzYcp9m-JhCt9o",
     authDomain: "couple-budget-fab03.firebaseapp.com",
     projectId: "couple-budget-fab03",
