@@ -118,7 +118,13 @@ export default async function () {
     const cards = [...document.querySelectorAll("#view-stats .stats-card")];
     const last = cards.at(-1).getBoundingClientRect(), grid = document.querySelector("#view-stats .stats-grid").getBoundingClientRect();
     const halves = cards.filter(c => !c.classList.contains("full")).length;
-    if (halves % 2) t.ok(last.width > grid.width * 0.9, `마지막 통계 카드가 반쪽으로 혼자 남음 (${Math.round(last.width)} / ${Math.round(grid.width)})`);
+    if (innerWidth >= 1000) {
+      // 넓은 화면: 카테고리별 지출은 오른쪽, 나머지는 왼쪽에 빈틈 없이 차례로
+      const cats = document.querySelector("#view-stats .stats-card.cats").getBoundingClientRect();
+      const left = cards.filter(c => !c.classList.contains("cats")).map(c => c.getBoundingClientRect());
+      t.ok(left.every(r => r.right <= cats.left), "통계: 카테고리 카드가 오른쪽에 따로 있지 않음");
+      left.slice(1).forEach((r, i) => t.ok(r.top - left[i].bottom < 24, `통계: 왼쪽 카드 사이가 벌어짐 (${Math.round(r.top - left[i].bottom)}px)`));
+    } else if (halves % 2) t.ok(last.width > grid.width * 0.9, `마지막 통계 카드가 반쪽으로 혼자 남음 (${Math.round(last.width)} / ${Math.round(grid.width)})`);
     await __go("calendar");
   }
   await __settle();

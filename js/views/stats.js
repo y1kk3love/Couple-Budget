@@ -185,7 +185,7 @@ function renderCategoryBars(expTxs) {
   }).join("") || `<p class="stats-empty">지출 내역이 없어요</p>`;
 
   return `
-    <div class="stats-card full">
+    <div class="stats-card full cats">
       <h4>카테고리별 지출</h4>
       ${bars}
     </div>`;

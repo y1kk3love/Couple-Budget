@@ -316,7 +316,7 @@ a:focus-visible {
 /* ── 요약바 ── */
 .summary-bar {
   display: grid; grid-template-columns: 1.25fr 1.25fr 1fr 1fr; /* 잔액·예산(넓게) → 수입·지출 → 누적 */
-  gap: 12px; padding: 1.25rem 1.5rem 0;
+  gap: 12px; padding: 1.25rem var(--gutter) 0;
 }
 .sum-card {
   background: var(--surface);
@@ -356,7 +356,10 @@ a:focus-visible {
 .budget-note { font-size: 0.8rem; color: var(--text-3); margin-top: 4px; line-height: 1.5; }
 
 /* ── 뷰 컨테이너 ── */
-.view-container { flex: 1; padding: 1.5rem; overflow-y: auto; }
+/* 내용 폭은 1120px까지 — 넓은 모니터에서 줄이 끝없이 늘어나 이름과 금액이 화면 양 끝으로 벌어졌다.
+   스크롤 막대는 화면 끝에 남도록 폭 대신 좌우 여백으로 가운데에 모은다. 요약 바·배너도 같은 --gutter를 쓴다 */
+.main-content { --gutter: max(1.5rem, calc((100% - 1120px) / 2)); }
+.view-container { flex: 1; padding: 1.5rem var(--gutter); overflow-y: auto; }
 .view { display: none; position: relative; } /* 지운 행의 유령(motion.playLayout)이 이 안에서 제자리를 잡는다 */
 .view.active { display: block; }
 
@@ -1312,7 +1315,7 @@ a:focus-visible {
 
 /* 결혼 일정 배너 (메인 화면, 요약 바 아래) */
 .wd-banner {
-  margin: 10px 1.5rem 0; padding: 0.65rem 1rem;
+  margin: 10px var(--gutter) 0; padding: 0.65rem 1rem;
   background: var(--accent-bg); color: var(--accent);
   border-radius: var(--radius); font-size: 0.85rem; font-weight: 600;
   cursor: pointer; transition: filter calc(0.15s * var(--motion-scale)), transform calc(var(--dur-base) * var(--motion-scale)) var(--ease-spring);
@@ -1462,6 +1465,36 @@ a:focus-visible {
   background: var(--surface2);
 }
 .budget-card:active, .mc-col:active { transform: scale(0.98); }
+
+/* ── 넓은 화면 (사이드바 200px + 내용) ──
+   이름과 금액이 화면 양 끝에 떨어져 있던 화면들을 폭에 맞게 나눠 놓는다 */
+@media (min-width: 1000px) {
+  /* 목록: 이름 | 분류·작성자 | 금액 — 가운데 빈 곳에 있던 둘째 줄을 옆으로 올려 한 줄로 (한 화면에 더 많이 보인다) */
+  #view-list .tx-item { padding-block: 0.6rem; }
+  #view-list .tx-info {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1rem; align-items: center;
+  }
+  #view-list .tx-meta { margin-top: 0; font-size: 0.8rem; }
+  #view-list .tx-amount { min-width: 8.5rem; text-align: right; } /* 금액 길이가 달라도 가운데 열이 줄마다 같은 자리에서 시작한다 */
+  /* 고정비: 두 줄로 */
+  #view-fixed .fixed-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #view-fixed .add-fixed-btn { margin-top: 0; }
+  /* 통계: 카테고리별 지출은 오른쪽에 세로로, 나머지는 왼쪽에 차례로. 마지막 1fr 줄은 오른쪽 카드가 더 길 때
+     남는 높이를 받아, 왼쪽 카드 사이가 벌어지지 않게 한다 */
+  .stats-grid { grid-template-rows: auto auto auto 1fr; align-items: start; }
+  .stats-grid > .stats-card, .stats-grid > .stats-card:not(.full):last-child:nth-child(odd) { grid-column: 1; }
+  .stats-grid > .stats-card.cats { grid-column: 2; grid-row: 1 / span 4; }
+}
+@media (min-width: 1200px) {
+  /* 달력: 고른 날의 내역을 달력 아래가 아니라 옆에 — 날짜를 누르면 스크롤 없이 바로 보인다 */
+  #view-calendar.active {
+    display: grid; grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 1.25rem; align-items: start;
+  }
+  #view-calendar > .empty-state { grid-column: 1 / -1; }
+  #view-calendar .cal-day-panel { margin-top: 0; position: sticky; top: 0; }
+}
 
 /* ── 반응형 ── */
 @media (max-width: 768px) {
