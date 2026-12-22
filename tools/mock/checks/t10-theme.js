@@ -65,7 +65,9 @@ export default async function ({ variant }) {
   __visible(false);
 
   // 창이 보이면 진짜 View Transition — 비동기로 교체되고 원형 애니메이션이 붙는다
-  if (realVisible && document.startViewTransition) {
+  // 창이 다른 창에 가려져 화면이 드물게 그려지면 브라우저가 교체를 몇 초 뒤에야 부르므로 건너뛴다
+  const throttled = realVisible && await __throttled();
+  if (realVisible && !throttled && document.startViewTransition) {
     __animateCalls.length = 0;
     const before = theme();
     btn.click(); await __wait(700);
@@ -76,5 +78,5 @@ export default async function ({ variant }) {
     t.ok(theme() === before, "원래 테마로 안 돌아옴");
   }
 
-  return t.done({ realVisible });
+  return t.done({ realVisible, throttled });
 }
