@@ -4,7 +4,7 @@
 // ================================================================
 
 import state from "../state.js";
-import { fmtMoney, fmtMoneyShort, escapeHtml, ownerName, emptyStateHTML, showToast, hasUnsavedInput, icon, todayStr } from "../utils.js";
+import { fmtMoney, fmtMoneyShort, escapeHtml, ownerName, emptyStateHTML, showToast, hasUnsavedInput, icon, todayStr, catBadge } from "../utils.js";
 import { getWeddingCategory, WEDDING_CATEGORIES, WEDDING_STATUSES } from "../constants.js";
 import {
   fetchWeddingConfig, fetchWeddingItems, fetchWeddingTasks, fetchWeddingVendors,
@@ -189,13 +189,14 @@ function renderHeader() {
     const pct    = Math.round(totals.spent / totals.planned * 100);
     const barPct = Math.min(100, pct);
     const over   = totals.spent > totals.planned;
-    const color  = over ? "var(--expense)" : pct >= 80 ? "var(--warn)" : "var(--accent)";
+    const color  = over ? "var(--expense)" : pct >= 80 ? "var(--warn)" : "var(--pink-text)";
+    const chipCls = over ? "up" : pct >= 80 ? "warn" : "pink";
     budgetLine = `
       <div class="wd-budget-line">
         <span>지출 <strong data-count="${escapeHtml(totals.spent)}" data-count-key="wd-spent">${fmtMoney(totals.spent)}원</strong> / 총예산 ${fmtMoney(totals.planned)}원</span>
-        <span>${pct}%</span>
+        <span class="stats-chip ${chipCls}">${pct}%</span>
       </div>
-      <div class="pbar"><div class="pfill wd-total-fill" style="width:${barPct}%;background:${color}"></div></div>`;
+      <div class="pbar wd-total-pbar"><div class="pfill wd-total-fill" style="width:${barPct}%;background:${color}"></div></div>`;
   } else if (totals.spent > 0) {
     budgetLine = `<div class="wd-budget-line"><span>지금까지 지출 <strong>${fmtMoney(totals.spent)}원</strong></span></div>`;
   }
@@ -203,7 +204,7 @@ function renderHeader() {
   // 사람별 부담 요약 (payer 이메일 → 표시 이름, "both" → 공동)
   const payerSum = Object.entries(totals.byPayer)
     .filter(([, v]) => v > 0)
-    .map(([key, v]) => `<span>${escapeHtml(key === "both" ? "공동" : ownerName(key))} <strong>${fmtMoneyShort(v)}</strong></span>`)
+    .map(([key, v]) => `<span class="wd-payer-pill">${escapeHtml(key === "both" ? "공동" : ownerName(key))} <strong>${fmtMoneyShort(v)}</strong></span>`)
     .join("");
 
   // 검증 시트 바로가기 — 설정에 저장된 링크가 있을 때만 (http/https만 렌더)
@@ -216,8 +217,8 @@ function renderHeader() {
     <div class="wd-header" id="wdHeader" role="button" tabindex="0" title="눌러서 날짜·검증 시트 설정 변경" aria-label="${escapeHtml(label)}, ${escapeHtml(pretty)} — 눌러서 설정 변경">
       ${sheetLink}
       <span class="wd-header-edit" aria-hidden="true">설정 ›</span>
-      <div class="wd-dday">${label}</div>
-      <div class="wd-date">${pretty}${when ? ` ${when}` : ""}</div>
+      <div class="wd-dday">${icon("heart", 20)}${label}</div>
+      <div class="wd-date">${pretty}${when ? ` · ${when}` : ""}</div>
       ${budgetLine}
       ${totals.excludedPlanned > 0 ? `<div class="wd-excluded-line">따로 계산하는 항목 ${fmtMoney(totals.excludedPlanned)}원은 총예산에 넣지 않았어요</div>` : ""}
       ${payerSum ? `<div class="wd-payer-sum">${payerSum}</div>` : ""}
@@ -309,7 +310,7 @@ function renderBudgetRow(it, { drag, today }) {
   return `
       <div class="fixed-item" data-wd-item="${escapeHtml(it.id)}" data-flip-key="${escapeHtml(it.id)}" role="button" tabindex="0">
         ${drag ? `<span class="pe-drag wd-item-drag" title="드래그로 순서 변경">⠿</span>` : ""}
-        <div class="fixed-cat-dot" style="background:${cat.color}"></div>
+        ${catBadge(it.category, cat.color)}
         <div class="fixed-info">
           <div class="fixed-name">${escapeHtml(it.name)} <span class="tag ${it.payer === "both" ? "fixed" : "variable"}">${escapeHtml(payer)}</span><span class="tag ${STATUS_TAG[status]}">${status}</span>${it.excludeSettle ? `<span class="tag skipped">따로 계산</span>` : ""}</div>
           <div class="wd-item-plan">${fmtMoney(spent)}원 / ${fmtMoney(it.planned ?? 0)}원${catMeta}</div>

@@ -317,6 +317,18 @@ async function renderSummary() {
   const balanceSign  = balance > 0 ? "+" : balance < 0 ? "-" : "";
   const accumSign    = accumTotal > 0 ? "+" : accumTotal < 0 ? "-" : "";
 
+  // 이번 달 잔액 상태 칩 (저축률 / 적자)
+  let heroChip = "";
+  if (totalIncome > 0 && balance >= 0) {
+    const savePct = Math.round(balance / totalIncome * 100);
+    heroChip = `<span class="stats-chip down">저축률 ${savePct}%</span>`;
+  } else if (balance < 0) {
+    heroChip = `<span class="stats-chip up">지출 우세</span>`;
+  }
+  const duoTop = Math.max(totalIncome, totalExpense, 1);
+  const duoIncW = totalIncome > 0 ? Math.max(4, Math.round(totalIncome / duoTop * 100)) : 0;
+  const duoExpW = totalExpense > 0 ? Math.max(4, Math.round(totalExpense / duoTop * 100)) : 0;
+
   // 토스식 위계: 이번달 잔액을 주인공으로 크게, 수입·지출은 한 카드에 2줄로.
   // 순서: 잔액 → 예산 → 수입·지출 → 누적 — 가장 행동을 부르는 예산 카드를 둘째로.
   // 예전에는 예산이 마지막이라 모바일 가로 스크롤에서 화면 밖(네 번째 칸)에 숨어 있었다
@@ -324,17 +336,26 @@ async function renderSummary() {
   const bar = document.getElementById("summaryBar");
   bar.innerHTML = `
     <div class="sum-card hero">
-      <div class="lbl">${state.currentMonth}월 잔액</div>
+      <div class="sum-card-head">
+        <div class="lbl">${state.currentMonth}월 잔액</div>
+        ${heroChip}
+      </div>
       <div class="val ${balanceClass}" ${lenStyle(balance)} data-count="${escapeHtml(balance)}" data-count-key="sum-balance" data-count-fmt="signed">${balanceSign}${fmtMoney(balance)}원</div>
       <div class="sub">수입 − 지출</div>
     </div>
     ${renderBudgetCard(totalExpense)}
     <div class="sum-card duo">
-      <div class="duo-row"><span class="lbl">수입</span><span class="duo-val income" data-count="${escapeHtml(totalIncome)}" data-count-key="sum-income" data-count-fmt="plus">${totalIncome > 0 ? "+" : ""}${fmtMoney(totalIncome)}원</span></div>
-      <div class="duo-row"><span class="lbl">지출</span><span class="duo-val expense" data-count="${escapeHtml(totalExpense)}" data-count-key="sum-expense" data-count-fmt="minus">${totalExpense > 0 ? "-" : ""}${fmtMoney(totalExpense)}원</span></div>
+      <div class="duo-row"><span class="lbl"><i class="sum-dot income" aria-hidden="true"></i>수입</span><span class="duo-val income" data-count="${escapeHtml(totalIncome)}" data-count-key="sum-income" data-count-fmt="plus">${totalIncome > 0 ? "+" : ""}${fmtMoney(totalIncome)}원</span></div>
+      <div class="duo-row"><span class="lbl"><i class="sum-dot expense" aria-hidden="true"></i>지출</span><span class="duo-val expense" data-count="${escapeHtml(totalExpense)}" data-count-key="sum-expense" data-count-fmt="minus">${totalExpense > 0 ? "-" : ""}${fmtMoney(totalExpense)}원</span></div>
+      <div class="duo-meters" aria-hidden="true">
+        <span class="duo-bar"><i style="width:${duoIncW}%;background:var(--income)"></i></span>
+        <span class="duo-bar"><i style="width:${duoExpW}%;background:var(--expense)"></i></span>
+      </div>
     </div>
     <div class="sum-card">
-      <div class="lbl">누적 잔액</div>
+      <div class="sum-card-head">
+        <div class="lbl">누적 잔액</div>
+      </div>
       ${accum === null
         ? `<div class="val neutral">—</div><div class="sub">불러오지 못함</div>`
         : `<div class="val ${accumClass}" ${lenStyle(accumTotal)} data-count="${escapeHtml(accumTotal)}" data-count-key="sum-accum" data-count-fmt="signed">${accumSign}${fmtMoney(accumTotal)}원</div>
@@ -390,9 +411,14 @@ function renderBudgetCard(totalExpense) {
   const subText    = `<span class="sub-long">예산 </span>${fmtMoney(state.budget)}원${over ? "의" : " 중"} ${pct}%<span class="sub-long"> 사용</span>`
     + (isOverride ? " · 이번 달 전용" : "");
 
+  const chipCls    = over ? "up" : warn ? "warn" : "down";
+
   return `
     <div class="sum-card budget-card" id="budgetCard" role="button" tabindex="0" title="눌러서 월 예산 수정">
-      <div class="lbl">예산 ${over ? "초과" : "남음"}</div>
+      <div class="sum-card-head">
+        <div class="lbl">예산 ${over ? "초과" : "남음"}</div>
+        <span class="stats-chip ${chipCls}">${pct}%</span>
+      </div>
       <div class="val ${valClass}" ${lenStyle(remaining)} data-count="${escapeHtml(remaining)}" data-count-key="sum-budget" data-count-fmt="neg">${over ? "-" : ""}${fmtMoney(remaining)}원</div>
       <div class="pbar budget-pbar"><div class="pfill" style="width:${barPct}%;background:${barColor}"></div></div>
       <div class="sub">${subText}</div>
@@ -422,7 +448,7 @@ function renderWeddingBanner() {
   }).join(" · ");
   const more = upcoming.length > 3 ? ` 외 ${upcoming.length - 3}건` : "";
 
-  el.innerHTML = `${icon("heart")}<span>이번 달 결혼 일정 ${upcoming.length}건 — ${list}${more}</span>`;
+  el.innerHTML = `<span class="wd-banner-ico">${icon("heart", 15)}</span><span class="wd-banner-text">이번 달 결혼 일정 ${upcoming.length}건 — ${list}${more}</span><span class="wd-banner-go" aria-hidden="true">›</span>`;
   el.classList.remove("hidden");
 }
 

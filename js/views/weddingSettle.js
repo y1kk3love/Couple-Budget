@@ -67,15 +67,24 @@ export function renderSettleSegment(container) {
       <div class="fixed-amount quote">${fmtMoney(it.planned ?? 0)}원</div>
     </div>`);
 
+  const settlePct = sum.paid > 0 ? Math.min(100, Math.round(sum.settled / sum.paid * 100)) : 0;
+
   container.innerHTML = `
     <div class="wd-settle-card">
       <div class="wd-settle-head">
-        <span class="wd-settle-label">아직 정산 안 된 금액</span>
+        <div class="stats-card-head" style="margin-bottom:4px">
+          <span class="wd-settle-label">아직 정산 안 된 금액</span>
+          ${sum.paid > 0 ? `<span class="stats-chip ${sum.unsettled <= 0 ? "down" : "pink"}">정산률 ${settlePct}%</span>` : ""}
+        </div>
         <strong class="wd-settle-big">${fmtMoney(sum.unsettled)}원</strong>
       </div>
+      ${sum.paid > 0 ? `<div class="pbar stats-pbar" style="margin:8px 0 10px"><div class="pfill" style="width:${settlePct}%;background:var(--income)"></div></div>` : ""}
       <p class="field-hint">결제한 금액에서 정산된 금액을 뺀 값이에요.${halfHint}</p>
-      ${people.map(p => `
-      <div class="wd-settle-row wd-settle-person"><span>${escapeHtml(ownerName(p.who))} 남은 몫</span><span class="wd-settle-val ${p.left > 0 ? "wd-unsettled" : "wd-settled"}">${p.left > 0 ? `${fmtMoney(p.left)}원` : "다 냄"}</span></div>`).join("")}
+      ${people.length ? `<div class="split-tiles wd-settle-tiles">${people.map(p => `
+      <div class="split-tile wd-settle-person">
+        <div class="split-tile-top"><span class="split-tile-name">${escapeHtml(ownerName(p.who))} 남은 몫</span></div>
+        <div class="split-tile-amt ${p.left > 0 ? "wd-unsettled" : "wd-settled"}">${p.left > 0 ? `${fmtMoney(p.left)}원` : "다 냄"}</div>
+      </div>`).join("")}</div>` : ""}
       ${people.length && sum.unsplit > 0 ? `
       <div class="wd-settle-row wd-settle-person"><span>나눠 적지 않은 미정산</span><span class="wd-settle-val">${fmtMoney(sum.unsplit)}원</span></div>` : ""}
       ${line("총예산", sum.planned)}

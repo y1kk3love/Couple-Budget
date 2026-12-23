@@ -6,7 +6,7 @@
 // ================================================================
 
 import state from "../state.js";
-import { escapeHtml, fmtMoney, emptyStateHTML, icon } from "../utils.js";
+import { escapeHtml, fmtMoney, emptyStateHTML, icon, catBadge } from "../utils.js";
 import { getWeddingCategory } from "../constants.js";
 import { openWeddingVendorModal } from "../modals/weddingModal.js";
 
@@ -52,7 +52,7 @@ export function renderVendorsSegment(container) {
           : "";
         return `
           <div class="wd-vendor-row" data-wd-vendor="${escapeHtml(v.id)}" data-flip-key="${escapeHtml(v.id)}" role="button" tabindex="0">
-            <div class="fixed-cat-dot" style="background:${cat.color}"></div>
+            ${catBadge(v.category, cat.color)}
             <div class="fixed-info">
               <div class="fixed-name">${escapeHtml(v.name)} ${chosen ? `<span class="tag applied">확정</span>` : ""}${v.price > 0 && v.price === min ? `<span class="tag fixed">최저가</span>` : ""}</div>
               ${meta ? `<div class="fixed-meta">${meta}</div>` : ""}

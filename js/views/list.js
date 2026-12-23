@@ -3,7 +3,7 @@
 // ================================================================
 
 import state from "../state.js";
-import { fmtMoney, emptyStateHTML, escapeHtml, ownerName, icon } from "../utils.js";
+import { fmtMoney, emptyStateHTML, escapeHtml, ownerName, icon, catBadge } from "../utils.js";
 import { getCategoryInfo, CATEGORIES } from "../constants.js";
 import { openEditModal } from "../modals/txModal.js";
 import { fetchAllTransactions } from "../db.js";
@@ -381,7 +381,7 @@ export function renderTxRow(t, { showDate = scope === "all" && sortKey !== "date
 
   return `
     <div class="tx-item" data-id="${escapeHtml(t.id)}" data-flip-key="${escapeHtml(t.id)}" role="button" tabindex="0">
-      <div class="tx-cat-dot" style="background:${cat.color}"></div>
+      ${catBadge(t.category, cat.color)}
       <div class="tx-info">
         <div class="tx-name">${escapeHtml(t.name)}</div>
         <div class="tx-meta">${dateTag}<span>${escapeHtml(cat.name)}</span>${kindTag}${ownerTag}${memoTag}</div>

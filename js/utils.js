@@ -296,25 +296,23 @@ export function downloadCSV(filename, rows) {
   downloadFile(filename, "\uFEFF" + rows.map(r => r.map(esc).join(",")).join("\r\n"), "text/csv;charset=utf-8");
 }
 
-// 선 아이콘 — 한 벌, 한 굵기(1.8). 색은 글자색(currentColor)을 따른다.
-// 예전에는 이 자리에 이모지(💍 📄 🧾 ⚠️ …)를 썼는데, 기기마다 그림이 다르고 글자색·테마를 따르지 않아
-// 화면에서 그것만 튀었다. 모양은 lucide 아이콘이다. 결혼 일정은 결혼 탭과 같은 heart — 예전에 직접 그려 쓰던
-// 반지는 달력 칸 크기(12px)에서 숫자 8처럼 보였다.
+// 듀오톤 아이콘 한 벌 — 통일된 라운드 선(1.8) + 은은한 반투명 채움(0.14)으로 입체감을 준다.
+// 색은 글자색(currentColor)을 따르므로 라이트/다크 테마와 배너/빈 상태 색에 자연스럽게 맞는다.
 const ICONS = {
-  heart:     '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
-  receipt:   '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/>',
-  alert:     '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
-  search:    '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
-  checklist: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
-  building:  '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
-  wallet:    '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
-  calendar:  '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  heart:     '<path d="M19.8 5.6a5 5 0 0 0-7.1 0L12 6.3l-.7-.7a5 5 0 0 0-7.1 7.1l.7.7L12 20.5l7.1-7.1.7-.7a5 5 0 0 0 0-7.1Z" fill="currentColor" fill-opacity="0.18"/>',
+  receipt:   '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" fill="currentColor" fill-opacity="0.12"/><path d="M14 8H8M16 12H8M13 16H8"/>',
+  alert:     '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="currentColor" fill-opacity="0.14"/><path d="M12 9v4M12 17h.01"/>',
+  search:    '<circle cx="11" cy="11" r="7.5" fill="currentColor" fill-opacity="0.14"/><path d="m21 21-4.3-4.3"/>',
+  checklist: '<rect x="5" y="4" width="14" height="17" rx="3" fill="currentColor" fill-opacity="0.12"/><rect width="7" height="3.5" x="8.5" y="2" rx="1.2" fill="currentColor" fill-opacity="0.22"/><path d="M12 11h4M12 15.5h4M8.5 11h.01M8.5 15.5h.01"/>',
+  building:  '<rect width="15" height="19" x="4.5" y="2.5" rx="2.5" fill="currentColor" fill-opacity="0.12"/><path d="M9.5 21.5v-4h5v4M8.5 6.5h.01M15.5 6.5h.01M12 6.5h.01M12 10.5h.01M12 14h.01M15.5 10.5h.01M15.5 14h.01M8.5 10.5h.01M8.5 14h.01"/>',
+  wallet:    '<rect x="3" y="6" width="18" height="14" rx="3.5" fill="currentColor" fill-opacity="0.12"/><path d="M19 6V4.5a1.5 1.5 0 0 0-1.5-1.5H6a3 3 0 0 0-3 3"/><rect x="14.5" y="11" width="6.5" height="4" rx="1.5" fill="currentColor" fill-opacity="0.2"/>',
+  calendar:  '<rect width="18" height="16.5" x="3" y="4.5" rx="3.5" fill="currentColor" fill-opacity="0.12"/><path d="M8 2.8v3M16 2.8v3M3 9.8h18"/>',
   chevron:   '<path d="m6 9 6 6 6-6"/>',
-  copy:      '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
-  link:      '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-  image:     '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
-  file:      '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
-  download:  '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  copy:      '<rect width="13" height="13" x="8.5" y="8.5" rx="2.5" fill="currentColor" fill-opacity="0.14"/><path d="M4.5 15.5c-1.1 0-2-.9-2-2v-9c0-1.1.9-2 2-2h9c1.1 0 2 .9 2 2"/>',
+  link:      '<path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v5.5a2.5 2.5 0 0 1-2.5 2.5h-10A2.5 2.5 0 0 1 3 18.5v-10A2.5 2.5 0 0 1 5.5 6H11" fill="currentColor" fill-opacity="0.1"/>',
+  image:     '<rect width="18" height="18" x="3" y="3" rx="3" fill="currentColor" fill-opacity="0.12"/><circle cx="9" cy="9" r="1.8" fill="currentColor" fill-opacity="0.28"/><path d="m21 15.5-3.2-3.2a2 2 0 0 0-2.8 0L6.5 21"/>',
+  file:      '<path d="M14.5 2H6.5A2.5 2.5 0 0 0 4 4.5v15A2.5 2.5 0 0 0 6.5 22h11a2.5 2.5 0 0 0 2.5-2.5V7.5Z" fill="currentColor" fill-opacity="0.12"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10 10H8M16 13.5H8M16 17H8"/>',
+  download:  '<rect x="3" y="14.5" width="18" height="6.5" rx="2.5" fill="currentColor" fill-opacity="0.14"/><path d="m8 10.5 4 4 4-4M12 14.5V3.5"/>',
 };
 /** 아이콘 SVG 문자열 — name은 ICONS의 키(코드가 정한 값만 넘긴다), size는 px */
 export function icon(name, size = 16) {
@@ -328,4 +326,48 @@ export function emptyStateHTML(msg, iconName = "receipt") {
       <span class="empty-icon">${icon(iconName, 32)}</span>
       <p>${msg}</p>
     </div>`;
+}
+
+// 카테고리별 미니 선형 SVG (토스식 파스텔 스퀘어클 배지용 — 이모지 없이 일관된 굵기 1.9)
+const CAT_ICONS = {
+  // 지출
+  food:      '<path d="M7 3v6.5a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 3v18M17 3c2 1 3 3.5 3 6s-1 4.5-3 4.5"/>',
+  transport: '<rect x="4" y="5" width="16" height="12" rx="3"/><path d="M4 11h16M7.5 17v2M16.5 17v2M7.5 14h.01M16.5 14h.01"/>',
+  housing:   '<path d="M3 10.5 12 3l9 7.5M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5M10 21v-5.5h4V21"/>',
+  rent:      '<circle cx="8.5" cy="14.5" r="4"/><path d="M11.5 11.5 20 3M17 6l2.5 2.5M14.5 8.5 17 11"/>',
+  mgmt:      '<path d="M13 2.5 5 13h6.5L10.5 21.5 19 11h-6.5L13 2.5Z"/>',
+  health:    '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  shopping:  '<path d="M6 8h12l-1 12H7L6 8ZM9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  culture:   '<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5V7Z"/><path d="M10 5v14" stroke-dasharray="2 2"/>',
+  sub:       '<path d="M17.5 8.5A6.5 6.5 0 0 0 6.2 9.5M6.5 15.5a6.5 6.5 0 0 0 11.3-1M17.5 5v3.5H14M6.5 19v-3.5H10"/>',
+  beauty:    '<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M18.5 16v4M16.5 18h4"/>',
+  edu:       '<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H12v16H5.5A2.5 2.5 0 0 0 3 21V6.5ZM21 6.5A2.5 2.5 0 0 0 18.5 4H12v16h6.5a2.5 2.5 0 0 1 2.5 1V6.5Z"/>',
+  etc:       '<path d="M4 11V5.5A1.5 1.5 0 0 1 5.5 4H11l8.5 8.5a2 2 0 0 1 0 2.8l-4.2 4.2a2 2 0 0 1-2.8 0L4 11Z"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/>',
+  // 수입
+  salary:    '<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5h.01M17.5 14.5h.01"/>',
+  extra:     '<path d="m4 16.5 5.5-5.5 3.5 3.5L20 7.5M15 7.5h5v5"/>',
+  transfer:  '<path d="M5 8.5h14m0 0-3-3m3 3-3 3M19 15.5H5m0 0 3-3m-3 3 3 3"/>',
+  etc_in:    '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/>',
+  // 결혼
+  venue:     '<path d="M5 20V10a7 7 0 0 1 14 0v10M3 20h18M9.5 20v-4.5a2.5 2.5 0 0 1 5 0V20"/>',
+  sdm:       '<rect x="3" y="7" width="18" height="12.5" rx="3"/><path d="M8.5 7 10 4.5h4L15.5 7"/><circle cx="12" cy="13.2" r="2.8"/>',
+  jewelry:   '<circle cx="12" cy="14.5" r="5.5"/><path d="M9.5 7 12 4.2 14.5 7 12 9Z"/>',
+  attire:    '<path d="M12 5.5a1.8 1.8 0 1 0-1.8-1.8M12 5.5V7l7.5 4.2a1.5 1.5 0 0 1-.8 2.8H5.3a1.5 1.5 0 0 1-.8-2.8L12 7Z"/><path d="M6 14v5h12v-5"/>',
+  honeymoon: '<path d="M3 11.5 20.5 4.5 13.5 22l-2.5-7.5L3 11.5Z"/>',
+  appliance: '<rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 17v3"/>',
+  house:     '<path d="M3 10.5 12 3l9 7.5M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5M10 21v-5.5h4V21"/>',
+  invite:    '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7.5 8 5.5 8-5.5"/>',
+  flower:    '<circle cx="12" cy="9.5" r="2.2"/><path d="M12 4.5a2.3 2.3 0 0 1 2.2 2.8 2.3 2.3 0 0 1 2.6 2.2 2.3 2.3 0 0 1-2.6 2.2 2.3 2.3 0 0 1-4.4 0 2.3 2.3 0 0 1-2.6-2.2 2.3 2.3 0 0 1 2.6-2.2A2.3 2.3 0 0 1 12 4.5ZM12 14v7M9.5 18.5c1-1 2.5-1 2.5-1"/>',
+  family:    '<circle cx="9" cy="8.5" r="2.5"/><path d="M4 19a5 5 0 0 1 10 0"/><circle cx="16.5" cy="9.5" r="2"/><path d="M15.5 18.5a4 4 0 0 1 4.5-3"/>',
+  snap:      '<rect x="3" y="7" width="18" height="12.5" rx="3"/><path d="M8.5 7 10 4.5h4L15.5 7"/><circle cx="12" cy="13.2" r="2.8"/>',
+  mc:        '<rect x="9" y="3.5" width="6" height="9.5" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/>',
+  gift:      '<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M3 7h18v3H3ZM12 7v13M12 7c-1-2.5-4-2.5-4 0h4Zm0 0c1-2.5 4-2.5 4 0h-4Z"/>',
+  etc_w:     '<path d="M19.5 6a4.5 4.5 0 0 0-6.4 0L12 7.1 10.9 6a4.5 4.5 0 0 0-6.4 6.4L12 20l7.5-7.6a4.5 4.5 0 0 0 0-6.4Z"/>',
+};
+
+/** 34×34 토스식 파스텔 카테고리 배지 HTML (aria-hidden) */
+export function catBadge(catId, color) {
+  const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(color ?? "") ? color : "#c5c5b9";
+  const glyph = CAT_ICONS[catId] ?? CAT_ICONS.etc;
+  return `<span class="cat-badge" style="--cat:${safeColor}" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${glyph}</svg></span>`;
 }

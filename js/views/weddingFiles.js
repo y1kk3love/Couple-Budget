@@ -29,7 +29,7 @@ export function renderFilesSegment(container) {
     return `
       <div class="wd-vendor-row wd-file-row" data-wd-file="${escapeHtml(f.id)}" data-flip-key="${escapeHtml(f.id)}" role="button" tabindex="0"
         aria-label="${escapeHtml(f.name)} 열기">
-        <span class="wd-file-ico">${icon(kind === "image" ? "image" : "file", 20)}</span>
+        <span class="wd-file-ico ${kind === "image" ? "img" : "pdf"}">${icon(kind === "image" ? "image" : "file", 18)}</span>
         <div class="fixed-info">
           <div class="fixed-name">${escapeHtml(f.name)} ${kind === "pdf" ? `<span class="tag fixed">PDF</span>` : ""}</div>
           ${meta ? `<div class="fixed-meta">${meta}</div>` : ""}

@@ -150,23 +150,32 @@ function renderCard(email, isMine) {
 
   const total  = plan.items.reduce((s, i) => s + i.amount, 0);
   const remain = plan.income - total;
+  const allocPct = plan.income > 0 ? Math.round(total / plan.income * 100) : 0;
   const items  = sortedItems(plan.items);
 
-  const rows = items.map(it => `
-    <div class="plan-row">
+  const rows = items.map((it, idx) => {
+    const pct = plan.income > 0 ? Math.round(it.amount / plan.income * 100) : 0;
+    return `
+    <div class="plan-row" data-plan-idx="${idx}" data-plan-name="${escapeHtml(it.name)}"
+      data-plan-amt="${escapeHtml(fmtMoney(it.amount))}원" data-plan-pct="${pct}">
       <span class="plan-dot" style="background:${it.color}"></span>
       <span class="plan-name">${escapeHtml(it.name)}</span>
-      <span class="plan-pct">${plan.income > 0 ? Math.round(it.amount / plan.income * 100) : 0}%</span>
+      <span class="plan-pct">${pct}%</span>
       <span class="plan-amt">${fmtMoney(it.amount)}</span>
-    </div>`).join("");
+    </div>`;
+  }).join("");
 
   return `
-    <div class="plan-card">
+    <div class="plan-card" data-plan-card="${escapeHtml(email)}">
       <div class="plan-head">
         <span class="plan-title">${title}${meTag}</span>
         <span class="plan-sub">${sub} · 월급 ${fmtMoney(plan.income)}원</span>
       </div>
       <div class="plan-donut-wrap">${donutSVG(plan.income, items, remain, email)}</div>
+      <div class="plan-alloc-line">
+        <span>배정 합계 <strong>${fmtMoney(total)}원</strong></span>
+        <span class="stats-chip ${remain < 0 ? "up" : "neutral"}">월급의 ${allocPct}%</span>
+      </div>
       <div class="plan-rows">${rows}</div>
       ${isMine ? `<button class="plan-edit-btn" id="planEditBtn">수정</button>` : ""}
     </div>`;
@@ -180,13 +189,15 @@ function donutSVG(income, items, remain, owner = "") {
   const over  = remain < 0;
   // 초과 시에는 배정 합계를 100%로 놓고 비율만 보여준다
   const base  = over ? total : income;
+  const gap   = items.length > 1 ? 2.4 : 0;
 
   let off = 0;
-  const segs = items.map(it => {
-    const len = base > 0 ? (it.amount / base) * DONUT_C : 0;
+  const segs = items.map((it, idx) => {
+    const rawLen = base > 0 ? (it.amount / base) * DONUT_C : 0;
+    const len = rawLen > 0 ? Math.max(1.6, rawLen - gap) : 0;
     const seg = `<circle class="plan-donut-seg" cx="70" cy="70" r="54" stroke="${it.color}"
-      stroke-dasharray="${len} ${DONUT_C}" stroke-dashoffset="${-off}"/>`;
-    off += len;
+      stroke-dasharray="${len} ${DONUT_C}" stroke-dashoffset="${-off}" data-plan-idx="${idx}"/>`;
+    off += rawLen;
     return seg;
   }).join("");
 
@@ -195,18 +206,24 @@ function donutSVG(income, items, remain, owner = "") {
   const centerVal   = `${over ? "-" : ""}${fmtMoney(remain)}`;
 
   // 가운데 글자는 SVG 위에 겹친 HTML — 금액이 자리별로 굴러가려면(motion.rollNumber) HTML 요소여야 한다
+  // 호버 시에는 별도 오버레이(.plan-donut-hover)만 띄워 기본 숫자 롤링 DOM을 건드리지 않는다
   return `
     <div class="plan-donut">
-      <svg width="160" height="160" viewBox="0 0 140 140" aria-hidden="true">
+      <svg width="168" height="168" viewBox="0 0 140 140" aria-hidden="true">
         <g transform="rotate(-90 70 70)" fill="none" stroke-width="15">
           <circle cx="70" cy="70" r="54" stroke="var(--surface2)"/>
           ${segs}
         </g>
       </svg>
-      <div class="plan-donut-center">
+      <div class="plan-donut-center plan-donut-default">
         <span class="plan-donut-lbl">${centerLabel}</span>
         <span class="plan-donut-val" style="color:${centerColor}"
           data-count="${escapeHtml(remain)}" data-count-key="plan-remain:${escapeHtml(owner)}">${centerVal}</span>
+      </div>
+      <div class="plan-donut-center plan-donut-hover" aria-hidden="true">
+        <span class="plan-donut-lbl plan-hover-name"></span>
+        <span class="plan-donut-val plan-hover-amt"></span>
+        <span class="plan-donut-pct plan-hover-pct"></span>
       </div>
     </div>`;
 }
@@ -266,6 +283,34 @@ function bindEvents(container, myEmail) {
 
   container.querySelector("#planCreateBtn")?.addEventListener("click", startEdit);
   container.querySelector("#planEditBtn")?.addEventListener("click", startEdit);
+
+  // 도넛 조각 ↔ 아래 항목 행 양방향 하이라이트
+  container.querySelectorAll(".plan-card[data-plan-card]").forEach(card => {
+    const rows = [...card.querySelectorAll(".plan-row[data-plan-idx]")];
+    const segs = [...card.querySelectorAll(".plan-donut-seg[data-plan-idx]")];
+    const hName = card.querySelector(".plan-hover-name");
+    const hAmt  = card.querySelector(".plan-hover-amt");
+    const hPct  = card.querySelector(".plan-hover-pct");
+    const focus = idx => {
+      const row = idx == null ? null : rows.find(r => r.dataset.planIdx === String(idx));
+      card.classList.toggle("plan-focus", !!row);
+      rows.forEach(r => r.classList.toggle("is-hot", row === r));
+      segs.forEach(s => s.classList.toggle("is-hot", row && s.dataset.planIdx === String(idx)));
+      if (row && hName && hAmt && hPct) {
+        hName.textContent = row.dataset.planName;
+        hAmt.textContent  = row.dataset.planAmt;
+        hPct.textContent  = `월급의 ${row.dataset.planPct}%`;
+      }
+    };
+    rows.forEach(r => {
+      r.addEventListener("mouseenter", () => focus(r.dataset.planIdx));
+    });
+    card.querySelector(".plan-rows")?.addEventListener("mouseleave", () => focus(null));
+    segs.forEach(s => {
+      s.addEventListener("mouseenter", () => focus(s.dataset.planIdx));
+    });
+    card.querySelector(".plan-donut")?.addEventListener("mouseleave", () => focus(null));
+  });
 
   container.querySelector("#peAddBtn")?.addEventListener("click", () => {
     syncDraft(container);

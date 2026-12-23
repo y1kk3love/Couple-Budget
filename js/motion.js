@@ -305,7 +305,7 @@ export function setupSheetDrag() {
 // 실시간 갱신·저장 후 다시 그리기에는 쓰지 않는다 — 탐색할 때만 움직여야 산만하지 않다.
 
 const STAGGER = [
-  ".calendar-wrap", ".list-toolbar", ".sort-bar", ".list-group", ".section-header",
+  ".calendar-wrap", ".list-toolbar", ".sort-bar", ".list-group", ".section-header", ".fixed-summary",
   ".fixed-list > *", ".stats-card", ".plan-card", ".wd-header", ".wd-seg", ".wd-progress",
   ".wd-memo-card", ".wd-minical", ".empty-state", ".cal-day-panel", ".list-result", ".wd-settle-card",
 ].join(", ");

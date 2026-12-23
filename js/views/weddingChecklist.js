@@ -66,8 +66,14 @@ export function renderChecklistSegment(container) {
 
     container.innerHTML = `
       <div class="wd-progress">
-        <div class="wd-budget-line"><span>진행률</span><span><strong>${done}/${tasks.length}</strong> (${pct}%)</span></div>
-        <div class="pbar"><div class="pfill" style="width:${pct}%;background:var(--accent)"></div></div>
+        <div class="stats-card-head" style="margin-bottom:8px">
+          <h4>체크리스트 진행률</h4>
+          <div class="stats-badges">
+            <span class="stats-chip neutral">${done}/${tasks.length} 완료</span>
+            <span class="stats-chip ${pct === 100 ? "down" : "pink"}">${pct}%</span>
+          </div>
+        </div>
+        <div class="pbar stats-pbar thick"><div class="pfill" style="width:${pct}%;background:${pct === 100 ? "var(--income)" : "var(--pink-text)"}"></div></div>
       </div>
       ${groups}
       <button class="add-fixed-btn" id="wdTaskAddBtn">+ 할 일 추가</button>`;

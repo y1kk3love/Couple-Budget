@@ -136,7 +136,10 @@ function renderDayPanel(day, events) {
   if (!day) {
     return `
       <div class="cal-day-panel">
-        <p class="cal-day-empty">날짜를 누르면 그날 내역이 여기에 보여요</p>
+        <div class="cal-day-empty-card">
+          ${icon("calendar", 22)}
+          <p>날짜를 누르면 그날 내역이 여기에 보여요</p>
+        </div>
       </div>`;
   }
   const dateStr = `${viewYM()}-${pad(day)}`;
@@ -145,22 +148,22 @@ function renderDayPanel(day, events) {
   const exp     = txs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
   const weekday = WEEKDAYS[new Date(state.currentYear, state.currentMonth - 1, day).getDay()];
   const totals  = [
-    exp > 0 ? `<span class="minus">-${fmtMoney(exp)}원</span>` : "",
-    inc > 0 ? `<span class="plus">+${fmtMoney(inc)}원</span>` : "",
+    exp > 0 ? `<span class="stats-chip up">-${fmtMoney(exp)}원</span>` : "",
+    inc > 0 ? `<span class="stats-chip down">+${fmtMoney(inc)}원</span>` : "",
   ].filter(Boolean).join("");
   const eventLines = events.map(e =>
-    `<div class="cal-day-event">${icon("heart", 14)}${escapeHtml(e.title)}${e.time ? ` <span>${escapeHtml(e.time)}</span>` : ""}</div>`).join("");
+    `<div class="cal-day-event">${icon("heart", 14)}<strong>${escapeHtml(e.title)}</strong>${e.time ? ` <span>${escapeHtml(e.time)}</span>` : ""}</div>`).join("");
 
   return `
     <div class="cal-day-panel" data-date="${dateStr}">
       <div class="cal-day-head">
-        <h4>${state.currentMonth}월 ${day}일 <span>${weekday}요일</span></h4>
+        <h4>${state.currentMonth}월 ${day}일 <span class="cal-day-dow">${weekday}요일</span></h4>
         <div class="cal-day-total">${totals}</div>
       </div>
       ${eventLines}
       ${txs.length
         ? `<div class="list-group cal-day-list">${txs.map(t => renderTxRow(t, { showDate: false })).join("")}</div>`
-        : `<p class="cal-day-empty">이 날은 내역이 없어요</p>`}
+        : `<div class="cal-day-empty-card"><p>이 날은 내역이 없어요</p></div>`}
       <button class="add-fixed-btn cal-day-add" id="calDayAddBtn">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         ${state.currentMonth}월 ${day}일에 추가
