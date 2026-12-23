@@ -16,7 +16,7 @@ import {
 } from "./db.js";
 import {
   applyWeddingConfig, applyWeddingItemDocs, applyWeddingTaskDocs,
-  applyWeddingVendorDocs, applyWeddingEventDocs
+  applyWeddingVendorDocs, applyWeddingEventDocs, applyWeddingFileDocs
 } from "./weddingDb.js";
 import { markSynced, clearSynced } from "./reads.js";
 import { renderRemoteChange, retryFailedLoad } from "./app.js";
@@ -92,6 +92,7 @@ export function startSync() {
   listen(collection(db, "wedding_tasks"),   snap => applyWeddingTaskDocs(snap.docs));
   listen(collection(db, "wedding_vendors"), snap => applyWeddingVendorDocs(snap.docs));
   listen(collection(db, "wedding_events"),  snap => applyWeddingEventDocs(snap.docs));
+  listen(collection(db, "wedding_guests"),  snap => applyWeddingFileDocs(snap.docs));
 }
 
 // 로그아웃 시 (auth.js) — 다음 로그인 때 다시 건다

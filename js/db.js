@@ -174,7 +174,7 @@ export async function deleteTransaction(id) {
   // 문서를 직접 읽어 고정비 자동생성 여부를 확인한다.
   let t = state.transactions.find(x => x.id === id);
   if (!t) {
-    const snap = await getDoc(doc(db, "transactions", id));
+    const snap = await readDoc(doc(db, "transactions", id));
     t = snap.exists() ? snap.data() : null;
   }
 
@@ -332,6 +332,8 @@ export async function applyFixedItemsToMonth(year, month) {
   const ym = ymKey(year, month);
   // 그 사이 다른 달이 조회됐으면 이 달의 적용 여부를 판단할 수 없다 — 그 달의 로드가 따로 적용한다
   if (state.transactionsYM !== ym) return;
+  // 아직 오지 않은 미래 달을 단순 열람만 했을 때는 고정비 문서를 미리 생성하지 않는다
+  if (year * 100 + month > realCurrentYM()) return;
 
   const txId = item => `fixed_${item.id}_${ym}`;
   // 이 달의 결정적 ID를 가진 문서만 "적용됨"으로 센다
@@ -470,7 +472,7 @@ export function applyBudgetDoc(data) {
 }
 
 export async function fetchBudget() {
-  const snap = await getDoc(doc(db, "settings", "budget"));
+  const snap = await readDoc(doc(db, "settings", "budget"));
   applyBudgetDoc(snap.exists() ? snap.data() : {});
 }
 
@@ -495,11 +497,12 @@ export async function deleteMonthBudget() {
 }
 
 export async function deleteBudget() {
-  // 다른 달의 월별 전용 예산이 남아 있으면 문서를 통째로 지우지 않고 기본 예산만 제거한다
-  if (Object.keys(state.budgetMonths).length > 0) {
+  // 다른 기기에서 상대가 월별 전용 예산을 방금 추가했을 수 있으므로 문서를 통째로 지우지 않고
+  // 기본 예산 필드(amount)만 안전하게 제거한다 (문서가 이미 없으면 무시).
+  try {
     await updateDoc(doc(db, "settings", "budget"), { amount: deleteField() });
-  } else {
-    await deleteDoc(doc(db, "settings", "budget"));
+  } catch (err) {
+    if (err?.code !== "not-found") throw err;
   }
   state.budgetDefault = null;
   resolveBudget();

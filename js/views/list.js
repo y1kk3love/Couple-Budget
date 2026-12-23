@@ -27,6 +27,15 @@ let filterOpen = false;
 const LIST_CHUNK = 300;
 let visibleCount = LIST_CHUNK;
 
+export function resetListViewState() {
+  scope = "month";
+  sortKey = "date";
+  sortDir = "desc";
+  filters = { name: "", category: "", minAmount: "", maxAmount: "", dateFrom: "", dateTo: "" };
+  filterOpen = false;
+  visibleCount = LIST_CHUNK;
+}
+
 export function renderListView() {
   const container = document.getElementById("view-list");
   // 내 저장·삭제·정렬 직후면 행 위치를 기록해 두었다가 새 자리로 옮긴다 (motion.animateNextRender)

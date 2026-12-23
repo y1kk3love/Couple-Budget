@@ -10,7 +10,7 @@ import { openOverlay, closeOverlay } from "../motion.js";
 import { showToast, fmtMoney, escapeHtml } from "../utils.js";
 import { getCategoryInfo } from "../constants.js";
 import { fetchTransactions, fetchAllTransactions, invalidateBalanceCache } from "../db.js";
-import { parseCSV, buildImportOps, planImport } from "../csvParse.js";
+import { decodeCsvBytes, parseCSV, buildImportOps, planImport } from "../csvParse.js";
 import { renderAll } from "../app.js";
 
 // 가져오기 계획 — 파일을 읽을 때 만든다: [{ id, data, exists, suspect }]
@@ -140,28 +140,33 @@ function renderPreviewError(msg) {
 
 // ── 파일 처리 ─────────────────────────────────────────────────
 
-function handleFile(file) {
+async function handleFile(file) {
   const seq = ++fileSeq;
-  const reader = new FileReader();
-  reader.onload = async e => {
-    const parsed = parseCSV(e.target.result);
-    const ops    = buildImportOps(parsed.rows, state.currentUser?.email ?? null);
-    // 지금 있는 내역과 대조해 "새 내역 / 이미 있음"을 가른다. 대조하지 못하면 가져오지 않는다 —
-    // 모르는 채로 쓰면 예전처럼 고친 내용을 덮어쓸 수 있다.
-    let existing;
-    try {
-      existing = await fetchAllTransactions();
-    } catch (err) {
-      console.error("CSV 가져오기: 기존 내역 조회 실패", err);
-      if (seq === fileSeq) renderPreviewError("지금 있는 내역을 확인하지 못해 가져올 수 없어요. 네트워크를 확인한 뒤 파일을 다시 선택해 주세요.");
-      return;
-    }
-    if (seq !== fileSeq) return; // 그 사이 다른 파일을 골랐거나 창을 다시 열었다
-    plan = planImport(ops, existing);
-    parseInfo = parsed;
-    renderPreview();
-  };
-  reader.readAsText(file, "euc-kr");
+  let text;
+  try {
+    text = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
+  } catch (err) {
+    console.error("CSV 파일 읽기 실패:", err);
+    if (seq === fileSeq) renderPreviewError("파일을 읽지 못했어요. CSV 파일인지 확인해 주세요.");
+    return;
+  }
+  if (seq !== fileSeq) return;
+  const parsed = parseCSV(text);
+  const ops    = buildImportOps(parsed.rows, state.currentUser?.email ?? null);
+  // 지금 있는 내역과 대조해 "새 내역 / 이미 있음"을 가른다. 대조하지 못하면 가져오지 않는다 —
+  // 모르는 채로 쓰면 예전처럼 고친 내용을 덮어쓸 수 있다.
+  let existing;
+  try {
+    existing = await fetchAllTransactions();
+  } catch (err) {
+    console.error("CSV 가져오기: 기존 내역 조회 실패", err);
+    if (seq === fileSeq) renderPreviewError("지금 있는 내역을 확인하지 못해 가져올 수 없어요. 네트워크를 확인한 뒤 파일을 다시 선택해 주세요.");
+    return;
+  }
+  if (seq !== fileSeq) return; // 그 사이 다른 파일을 골랐거나 창을 다시 열었다
+  plan = planImport(ops, existing);
+  parseInfo = parsed;
+  renderPreview();
 }
 
 // ── 이벤트 바인딩 ─────────────────────────────────────────────

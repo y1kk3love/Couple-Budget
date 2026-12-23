@@ -43,6 +43,16 @@ let stale   = false;    // 탭에 다시 들어왔음 — 캐시로 먼저 그�
 // 오래된 사본을 그대로 두면 결제 내역처럼 통째로 저장하는 필드가 상대의 수정을 지운다.
 export function markWeddingStale() { stale = true; }
 
+// 로그아웃 시 app.js(resetSessionUI)가 호출 — 다음 로그인 때 이전 세션 상태가 남지 않도록 초기화
+export function resetWeddingViewState() {
+  segment = "budget";
+  budgetMode = null;
+  statusFilter = "";
+  openCats = null;
+  loaded = false;
+  stale = false;
+}
+
 const SEGMENTS = [
   { id: "budget",    label: "예산" },
   { id: "settle",    label: "정산" },

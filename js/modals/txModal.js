@@ -148,6 +148,8 @@ const PRESETS = {
 // 매번 다 치고 카테고리를 다시 골라야 했고, "스타벅스"와 "스벅"처럼 이름이 갈려 같은 이름 묶음도 깨졌다.
 let suggestPool = null; // 전체 내역(최신순) — 창을 열 때 받아 둔다
 
+export function resetTxSuggestPool() { suggestPool = null; }
+
 async function loadNameSuggest() {
   try { suggestPool = await fetchAllTransactions(); }
   catch { suggestPool = null; } // 추천은 없어도 된다

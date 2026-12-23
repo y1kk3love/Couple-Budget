@@ -77,6 +77,20 @@ export function parseDate(raw) {
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+// 바이트 배열 → CSV 문자열. UTF-8(BOM 포함 또는 유효한 UTF-8)을 먼저 시도하고,
+// 한글이 EUC-KR로 인코딩된 신한카드 CSV 등은 UTF-8 엄격 디코딩에 실패하므로 EUC-KR로 읽는다.
+export function decodeCsvBytes(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (u8.length >= 3 && u8[0] === 0xef && u8[1] === 0xbb && u8[2] === 0xbf) {
+    return new TextDecoder("utf-8").decode(u8.subarray(3));
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(u8);
+  } catch {
+    return new TextDecoder("euc-kr").decode(u8);
+  }
+}
+
 // 반환: { rows, badDates: 날짜를 읽지 못해 뺀 행 수, badAmounts: 금액 칸에 글자가 있는데 읽지 못해 뺀 행 수,
 //         reversed: 음수라 수입↔지출을 뒤집은 행 수 }
 export function parseCSV(text) {

@@ -23,7 +23,7 @@ export function applyWeddingConfig(data) {
 
 export async function fetchWeddingConfig() {
   try {
-    const snap = await getDoc(doc(db, "settings", "wedding"));
+    const snap = await readDoc(doc(db, "settings", "wedding"));
     applyWeddingConfig(snap.exists() ? snap.data() : null);
   } catch { state.wedding.loadError = true; }
 }
@@ -190,10 +190,15 @@ export async function deleteWeddingEvent(id) {
 const FILES_COL = "wedding_guests";
 const CHUNKS_COL = "settings";
 
+export function applyWeddingFileDocs(docs) {
+  state.wedding.files = sortFiles(docs.map(d => fileFromDoc(d.id, d.data())).filter(Boolean));
+  state.wedding.filesError = false;
+}
+
 export async function fetchWeddingFiles() {
   try {
-    const snap = await readDocs(collection(db, FILES_COL));
-    state.wedding.files = sortFiles(snap.docs.map(d => fileFromDoc(d.id, d.data())).filter(Boolean));
+    const snap = await readDocs(collection(db, FILES_COL), FILES_COL);
+    applyWeddingFileDocs(snap.docs);
   } catch (err) {
     // 서류 칸만 비운다 — 이 컬렉션을 읽지 못해도 결혼 탭의 다른 칸은 그대로 쓴다
     console.warn("서류 목록을 읽지 못했습니다", err?.code ?? err);
@@ -201,7 +206,6 @@ export async function fetchWeddingFiles() {
     state.wedding.filesError = err?.code || "unknown"; // 화면이 원인에 맞는 안내를 고른다
     return;
   }
-  state.wedding.filesError = false;
 }
 
 // 올리기 — 조각을 차례로 쓰고(문서 하나씩: 한 번의 요청은 10MiB까지), 마지막에 정보 문서를 쓴다.
@@ -237,7 +241,7 @@ export async function uploadWeddingFile({ bytes, name, mime, itemId, memo, owner
 // 내용 읽기 — 조각을 ID로 바로 읽어 순서대로 잇는다. 하나라도 없으면 깨진 파일을 주지 않고 실패한다.
 export async function readWeddingFileBytes(file) {
   const snaps = await Promise.all(
-    Array.from({ length: file.chunks }, (_, i) => getDoc(doc(db, CHUNKS_COL, chunkId(file.id, i)))));
+    Array.from({ length: file.chunks }, (_, i) => readDoc(doc(db, CHUNKS_COL, chunkId(file.id, i)))));
   const parts = snaps.map(s => (s.exists() ? s.data().data : null));
   if (parts.some(p => !p || typeof p.toUint8Array !== "function")) {
     const err = new Error("파일 내용 일부를 찾지 못했어요");
@@ -286,14 +290,17 @@ export async function readWeddingAll() {
   };
 }
 
-// 가져오기 실행 — ops: [{ col, id, data, merge? }]. 한 번의 batch라 전부 쓰이거나 전부 안 쓰인다.
+// 가져오기 실행 — ops: [{ col, id, data, merge? }]. Firestore writeBatch 상한(500) 여유를 두고 450건씩 분할 커밋한다.
 // 새 문서만 만든다(호출부가 직전에 다시 읽어 이미 있는 ID를 뺀다). merge는 settings/wedding에 빈 필드를 채울 때만.
 export async function writeWeddingImport(ops) {
   if (!ops.length) return;
-  const batch = writeBatch(db);
-  for (const op of ops) {
-    if (op.merge) batch.set(doc(db, op.col, op.id), op.data, { merge: true });
-    else          batch.set(doc(db, op.col, op.id), op.data);
+  const CHUNK = 450;
+  for (let i = 0; i < ops.length; i += CHUNK) {
+    const batch = writeBatch(db);
+    for (const op of ops.slice(i, i + CHUNK)) {
+      if (op.merge) batch.set(doc(db, op.col, op.id), op.data, { merge: true });
+      else          batch.set(doc(db, op.col, op.id), op.data);
+    }
+    await batch.commit();
   }
-  await batch.commit();
 }

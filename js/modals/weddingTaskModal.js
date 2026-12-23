@@ -10,8 +10,11 @@ import { saveWeddingTask, deleteWeddingTask, fetchWeddingTasks } from "../weddin
 import { renderWeddingView } from "../views/wedding.js";
 
 let editingTaskId = null;
+let openSeq       = 0;
+const isOpenNow = () => { const el = document.getElementById("weddingTaskModal"); return !el.classList.contains("hidden") && !el.classList.contains("is-closing"); };
 
 export function openWeddingTaskModal(task) {
+  openSeq++;
   editingTaskId = task?.id ?? null;
 
   document.getElementById("wdTaskModalTitle").textContent = task ? "할 일 수정" : "할 일 추가";
@@ -39,6 +42,7 @@ export function setupWeddingTaskModal() {
 
   // 할 일 저장
   document.getElementById("wdTaskSave").addEventListener("click", async e => {
+    const id = editingTaskId, seq = openSeq;
     const title = document.getElementById("wdTaskTitle").value.trim();
     if (!title) { showToast("할 일을 입력하세요"); return; }
 
@@ -47,14 +51,14 @@ export function setupWeddingTaskModal() {
       period: document.getElementById("wdTaskPeriod").value,
       memo:   document.getElementById("wdTaskMemo").value,
     };
-    if (!editingTaskId) {
+    if (!id) {
       data.done  = false;
       data.order = 1000 + state.wedding.tasks.length; // 직접 추가한 항목은 템플릿 뒤에
     }
 
-    if (!(await runWrite(e.currentTarget, () => saveWeddingTask(data, editingTaskId)))) return;
-    closeTask();
-    showToast(editingTaskId ? "수정되었습니다" : "추가되었습니다");
+    if (!(await runWrite(e.currentTarget, () => saveWeddingTask(data, id)))) return;
+    if (seq === openSeq && isOpenNow()) closeTask();
+    showToast(id ? "수정되었습니다" : "추가되었습니다");
     await fetchWeddingTasks();
     animateNextRender();
     renderWeddingView();
@@ -63,9 +67,11 @@ export function setupWeddingTaskModal() {
   // 할 일 삭제
   document.getElementById("wdTaskDelete").addEventListener("click", async e => {
     const btn = e.currentTarget;
-    if (!editingTaskId) return;
+    const id = editingTaskId, seq = openSeq;
+    if (!id) return;
     if (!(await showConfirm("이 할 일을 삭제할까요?", { confirmText: "삭제" }))) return;
-    if (!(await runWrite(btn, () => deleteWeddingTask(editingTaskId), "삭제"))) return;
+    if (seq !== openSeq || !isOpenNow()) return;
+    if (!(await runWrite(btn, () => deleteWeddingTask(id), "삭제"))) return;
     closeTask();
     showToast("삭제되었습니다");
     await fetchWeddingTasks();

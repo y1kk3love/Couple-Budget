@@ -6,6 +6,7 @@ import {
   parseImportSource, buildImportEntries, planImport, buildImportOps, countStates, canImport, similarName,
 } from "../js/weddingImport.js";
 import { settleSummary, settleText, autoItemStatus, itemStatus, weddingTotals } from "../js/weddingCalc.js";
+import { writeWeddingImport } from "../js/weddingDb.js";
 
 const SRC = {
   w: { d: "2030-05-05", t: "12:30", p: "가나홀" },
@@ -166,4 +167,15 @@ test("진행 상태: 직접 고른 값이 먼저, 없으면 결제 내역으로"
   assert.equal(autoItemStatus({ planned: 100, payments: [] }), "미정");
   assert.equal(itemStatus({ planned: 100, payments: [], status: "진행중" }), "진행중");
   assert.equal(itemStatus({ planned: 100, payments: [], status: "없는 상태" }), "미정");
+});
+
+test("writeWeddingImport: 500건 초과 작업도 450건씩 분할 커밋한다", async () => {
+  globalThis.__latency = 0;
+  globalThis.__resetStore({ wedding_tasks: {} });
+  const ops = Array.from({ length: 500 }, (_, i) => ({
+    col: "wedding_tasks", id: `art_t${i}`,
+    data: { title: `할 일 ${i}`, period: "anytime", done: false, memo: "", order: i },
+  }));
+  await writeWeddingImport(ops);
+  assert.equal(globalThis.__store.wedding_tasks.size, 500);
 });

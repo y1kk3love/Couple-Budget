@@ -17,6 +17,8 @@ let editingItem     = null; // 연 시점의 항목 — 새로 생긴 선택 필
 // 모달을 연 시점의 항목 서명 — 저장 직전 서버본과 비교해 그 사이 상대가 고쳤는지 판단한다.
 // payments를 통째로 저장하므로, 확인 없이 덮어쓰면 상대가 추가한 결제가 조용히 사라진다.
 let baseItemSig = null;
+let openSeq     = 0; // 창을 열 때마다 +1 — 확인 창 대기 중 창이 바뀌었으면 중단
+const isOpenNow = () => { const el = document.getElementById("weddingItemModal"); return !el.classList.contains("hidden") && !el.classList.contains("is-closing"); };
 
 // 충돌 판단에 쓰는 필드 (order는 드래그 정렬로 바뀌지만 이 모달이 쓰지 않으므로 제외)
 const ITEM_SIG_FIELDS = ["name", "category", "planned", "payer", "memo", "payments", "vendorId", "vendor", "status", "excludeSettle"];
@@ -27,6 +29,7 @@ const stable = v => Array.isArray(v) ? v.map(stable)
 const itemSig = it => JSON.stringify(ITEM_SIG_FIELDS.map(k => stable(it?.[k] ?? null)));
 
 export function openWeddingItemModal(item) {
+  openSeq++;
   editingItemId = item?.id ?? null;
   editingItem   = item ?? null;
   baseItemSig   = item ? itemSig(item) : null;
@@ -105,32 +108,34 @@ export function setupWeddingItemModal() {
     }
 
     // 수정 저장이면 직전에 서버본을 다시 읽어, 모달을 연 뒤 상대가 고쳤는지 확인한다
-    const itemId = editingItemId;
-    let outcome = "saved"; // "saved" | "deleted"(상대가 삭제) | 서버 최신본(덮어쓰기 취소)
+    const itemId = editingItemId, origSig = baseItemSig, seq = openSeq;
+    let outcome = "saved"; // "saved" | "deleted"(상대가 삭제) | "stale"(창이 바뀜) | 서버 최신본(덮어쓰기 취소)
     const ok = await runWrite(btn, async () => {
       if (itemId) {
         const server = await readWeddingItem(itemId);
+        if (seq !== openSeq || !isOpenNow()) { outcome = "stale"; return; }
         if (!server) { outcome = "deleted"; return; }
-        if (itemSig(server) !== baseItemSig &&
+        if (itemSig(server) !== origSig &&
             !(await showConfirm(
               "그 사이 상대가 이 항목을 수정했어요.\n덮어쓰면 상대가 바꾼 내용(결제 내역 등)이 사라져요.\n취소하면 최신 내용을 다시 불러와요.",
               { confirmText: "덮어쓰기" }))) {
           outcome = server;
           return;
         }
+        if (seq !== openSeq || !isOpenNow()) { outcome = "stale"; return; }
       }
       await saveWeddingItem(data, itemId);
     });
-    if (!ok) return;
+    if (!ok || outcome === "stale") return;
 
     if (outcome === "deleted") {
-      closeItem();
+      if (seq === openSeq && isOpenNow()) closeItem();
       showToast("상대가 이 항목을 삭제했어요");
     } else if (outcome !== "saved") {
-      openWeddingItemModal(outcome); // 최신본으로 다시 채움 (내 변경은 버림)
+      if (seq === openSeq && isOpenNow()) openWeddingItemModal(outcome); // 최신본으로 다시 채움 (내 변경은 버림)
       showToast("최신 내용을 불러왔어요");
     } else {
-      closeItem();
+      if (seq === openSeq && isOpenNow()) closeItem();
       showToast((itemId ? "수정되었습니다" : "추가되었습니다") + (pending === "added" ? " · 입력 중이던 결제도 함께 저장했어요" : ""));
     }
     await fetchWeddingItems();
@@ -142,13 +147,15 @@ export function setupWeddingItemModal() {
   // 항목 삭제
   document.getElementById("wdItemDelete").addEventListener("click", async e => {
     const btn = e.currentTarget;
-    if (!editingItemId) return;
+    const itemId = editingItemId, seq = openSeq;
+    if (!itemId) return;
     const paid = currentPayments().length;
     const msg = paid
       ? `이 예산 항목을 삭제할까요?\n결제 내역 ${paid}건도 함께 삭제돼요.`
       : "이 예산 항목을 삭제할까요?";
     if (!(await showConfirm(msg, { confirmText: "삭제" }))) return;
-    if (!(await runWrite(btn, () => deleteWeddingItem(editingItemId), "삭제"))) return;
+    if (seq !== openSeq || !isOpenNow()) return;
+    if (!(await runWrite(btn, () => deleteWeddingItem(itemId), "삭제"))) return;
     closeItem();
     showToast("삭제되었습니다");
     await fetchWeddingItems();

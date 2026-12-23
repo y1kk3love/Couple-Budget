@@ -1,7 +1,17 @@
 // js/csvParse.js — CSV 파싱과 가져오기 계획
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseAmount, parseDate, parseCsvLine, parseCSV, buildImportOps, planImport } from "../js/csvParse.js";
+import { decodeCsvBytes, parseAmount, parseDate, parseCsvLine, parseCSV, buildImportOps, planImport } from "../js/csvParse.js";
+
+test("decodeCsvBytes: UTF-8 BOM, 일반 UTF-8, 신한카드 EUC-KR 자동 인식", () => {
+  const utf8 = new TextEncoder().encode("날짜,가맹점,금액\n2026-09-01,스타벅스,4500");
+  const bom  = new Uint8Array([0xef, 0xbb, 0xbf, ...utf8]);
+  // "날짜,가맹점,금액\n" (EUC-KR) + ASCII 행
+  const euckr = new Uint8Array([179, 175, 194, 165, 44, 176, 161, 184, 205, 193, 161, 44, 177, 221, 190, 215, 10, ...new TextEncoder().encode("2026-09-01,CAFE,4500")]);
+  assert.equal(decodeCsvBytes(bom), "날짜,가맹점,금액\n2026-09-01,스타벅스,4500");
+  assert.equal(decodeCsvBytes(utf8), "날짜,가맹점,금액\n2026-09-01,스타벅스,4500");
+  assert.equal(decodeCsvBytes(euckr), "날짜,가맹점,금액\n2026-09-01,CAFE,4500");
+});
 
 test("parseAmount: 부호·괄호·소수·통화 표기", () => {
   const cases = [

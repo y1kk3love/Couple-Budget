@@ -192,3 +192,26 @@ test("카테고리 일괄 변경: 미리 센 건수와 실제로 바뀌는 문�
   assert.equal(store("transactions").get("a").category, "food", "수정 중인 내역은 여기서 바꾸지 않는다");
   assert.equal("category" in store("transactions").get("fixed_x_2026-08"), false, "건너뜀 표시에 카테고리를 쓰지 않는다");
 });
+
+test("applyFixedItemsToMonth: 아직 오지 않은 미래 달을 열람할 때는 고정비 문서를 미리 만들지 않는다", async () => {
+  const future = { y: NOW.y + 1, m: 1 };
+  reset({
+    fixed_items: { f1: { name: "월세", amount: 800000, type: "expense", category: "rent", day: 6, startYear: 2026, startMonth: 1 } },
+  }, future.y, future.m);
+  await db.fetchFixedItems();
+  await db.fetchTransactions();
+  await db.applyFixedItemsToMonth(future.y, future.m);
+  assert.deepEqual(writes(), []);
+  assert.equal(store("transactions").size, 0);
+});
+
+test("deleteBudget: 상대가 방금 추가한 월별 전용 예산은 건드리지 않고 기본 예산 필드만 제거한다", async () => {
+  reset({ settings: { budget: { amount: 1600000, months: { "2026-12": 2000000 } } } }, 2026, 11);
+  // 로컬 state.budgetMonths가 비어 있는(오래된) 상태여도 문서를 통째로 지우지 않아야 한다
+  state.budgetDefault = 1600000;
+  state.budgetMonths = {};
+  await db.deleteBudget();
+  assert.deepEqual(writes(), ["update:settings/budget"]);
+  assert.deepEqual(store("settings").get("budget"), { months: { "2026-12": 2000000 } });
+  assert.equal(state.budgetDefault, null);
+});

@@ -1,44 +1,490 @@
-// firestore.rules
-// Firebase 콘솔 → Firestore → 규칙 탭에 붙여넣기 하세요
-
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Couple-Budget — Firebase Standard Edition)
+// ===============================================================
+//
+// Private 2-person couple ledger + wedding planner.
+// All access is strictly restricted to verified allowlisted emails
+// defined in allowedEmails(). Unmatched paths are denied by default.
+//
+// Collection: transactions
+// Document ID: auto-ID, `fixed_<fixedId>_<YYYY-MM>`, or `csv_<date>_<amount>_<hash>_<occ>`
+// Shape A (Normal Transaction):
+//   - name: string (required, 1..200 chars) - display name / merchant
+//   - amount: number (required, > 0 && <= 10,000,000,000) - positive KRW amount
+//   - type: string (required, 'expense' | 'income')
+//   - category: string (required, 1..40 chars) - category ID
+//   - kind: string (required, 'fixed' | 'variable')
+//   - memo: string (required, 0..500 chars)
+//   - date: string (required, YYYY-MM-DD)
+//   - year: int (required, 2000..2100)
+//   - month: int (required, 1..12)
+//   - owner: string | null (optional, allowlisted email or null)
+//   - fromFixed: bool (optional) - true when auto-generated from fixed_items
+//   - fixedId: string (optional, 1..100 chars) - source fixed_items doc ID
+// Shape B (Skipped Fixed-Item Marker, exact 6 fields):
+//   - fixedId: string (required, 1..100 chars)
+//   - year: int (required, 2000..2100)
+//   - month: int (required, 1..12)
+//   - date: string (required, YYYY-MM-DD)
+//   - fromFixed: bool (required, must be true)
+//   - skipped: bool (required, must be true)
+//
+// Collection: fixed_items
+// Document ID: auto-ID
+// Fields:
+//   - name: string (required, 1..100 chars)
+//   - amount: number (required, > 0 && <= 10,000,000,000)
+//   - type: string (required, 'expense' | 'income')
+//   - category: string (required, 1..40 chars)
+//   - day: int (required, 1..31)
+//   - startYear: int (optional, 2000..2100)
+//   - startMonth: int (optional, 1..12)
+//
+// Collection: settings (LIST IS STRICTLY FORBIDDEN to prevent bulk chunk downloads)
+// Document ID: 'budget'
+//   - amount: number (optional, > 0 && <= 10,000,000,000) - default monthly budget
+//   - months: map (optional, size <= 240) - per-month overrides {"YYYY-MM": amount}
+// Document ID: 'wedding' (delete forbidden)
+//   - date: string | null (optional, YYYY-MM-DD)
+//   - time: string | null (optional, <= 10 chars)
+//   - place: string | null (optional, <= 100 chars)
+//   - sheetUrl: string | null (optional, http(s):// URL <= 500 chars or '')
+//   - memo: string | null (optional, <= 50,000 chars)
+//   - totalBudget: number | null (optional legacy field, >= 0 && <= 10,000,000,000)
+// Document ID: `wfile_file_<id>_<index>` (write-once immutable binary chunk; update forbidden)
+//   - kind: string (required, must be 'wfile')
+//   - fileId: string (required, 1..100 chars, matches ^file_[A-Za-z0-9_-]+$)
+//   - i: int (required, 0..29; docId must equal `wfile_<fileId>_<i>`)
+//   - data: bytes (required, 1..900,000 bytes)
+//
+// Collection: budget_plans
+// Document ID: owner's allowlisted email (both partners may read; only owner may write/delete)
+// Fields:
+//   - owner: string (required, immutable, must equal docId & request.auth.token.email)
+//   - name: string (required, 0..40 chars)
+//   - income: number (required, > 0 && <= 10,000,000,000)
+//   - items: list (required, size <= 100)
+//
+// Collection: wedding_items
+// Document ID: auto-ID or `art_i<id>`
+// Fields:
+//   - name: string (required, 1..100 chars)
+//   - category: string (required, 1..40 chars)
+//   - planned: number (required, >= 0 && <= 10,000,000,000)
+//   - payer: string (required, 'both' or allowlisted email, 1..100 chars)
+//   - memo: string (required, 0..500 chars)
+//   - payments: list (required, size <= 100)
+//   - order: int (required, 0..100,000)
+//   - vendorId: string | null (optional, <= 100 chars)
+//   - vendor: string | null (optional, <= 100 chars)
+//   - status: string | null (optional, <= 30 chars)
+//   - excludeSettle: bool (optional)
+//
+// Collection: wedding_tasks
+// Document ID: auto-ID, `tpl_<n>`, or `art_t<id>`
+// Fields:
+//   - title: string (required, 1..150 chars)
+//   - period: string (required, 1..30 chars, valid WEDDING_PERIODS ID)
+//   - done: bool (required)
+//   - memo: string (required, 0..500 chars)
+//   - order: int (required, 0..100,000)
+//
+// Collection: wedding_vendors
+// Document ID: auto-ID, `art_v<hash>`, or `art_c<id>`
+// Fields:
+//   - category: string (required, 1..40 chars)
+//   - name: string (required, 1..100 chars)
+//   - price: number (required, >= 0 && <= 10,000,000,000)
+//   - contact: string (required, 0..150 chars)
+//   - memo: string (required, 0..500 chars)
+//   - status: string (required, 'candidate' | 'chosen')
+//   - group: string | null (optional, <= 60 chars)
+//   - url: string | null (optional, http(s):// URL <= 500 chars or '')
+//
+// Collection: wedding_events
+// Document ID: auto-ID or `art_e<id>`
+// Fields:
+//   - title: string (required, 1..100 chars)
+//   - date: string (required, YYYY-MM-DD)
+//   - memo: string (required, 0..500 chars)
+//   - time: string | null (optional, <= 10 chars)
+//   - itemId: string | null (optional, <= 100 chars)
+//
+// Collection: wedding_guests (stores wedding contract file metadata, kind == 'file')
+// Document ID: `file_<autoId>`
+// Fields:
+//   - kind: string (required, immutable, must be 'file')
+//   - name: string (required, 1..150 chars, mutable)
+//   - mime: string (required, immutable, allowed image/PDF MIME types)
+//   - size: int (required, immutable, 1..15,728,640 bytes)
+//   - chunks: int (required, immutable, 1..30)
+//   - createdAt: string (required, immutable, 1..60 chars)
+//   - owner: string | null (optional, immutable, allowlisted email or null)
+//   - itemId: string | null (optional, <= 100 chars, mutable)
+//   - memo: string | null (optional, <= 500 chars, mutable)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 허용된 이메일 목록
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function allowedEmails() {
+      return [
+        "y1kk3love@gmail.com",
+        "rudwls0603@gmail.com"
+      ];
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Strict allowlist: verified Firebase Auth email in the 2-person allowlist
     function isAllowed() {
-      return request.auth != null &&
-        request.auth.token.email in [
-          "your_email@gmail.com",       // ← 본인 이메일로 교체
-          "partner_email@gmail.com"     // ← 파트너 이메일로 교체
-        ];
+      return isAuthenticated() &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        'email' in request.auth.token &&
+        request.auth.token.email in allowedEmails();
     }
 
-    // 거래 내역
+    // Owner check for email-keyed documents (e.g., budget_plans/{email})
+    function isOwner(email) {
+      return isAllowed() && request.auth.token.email == email;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNullableString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isNullableEmailInAllowlist(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field] in allowedEmails());
+    }
+
+    // Format-only check for YYYY-MM-DD date strings
+    function isValidDateStr(val) {
+      return val is string &&
+        val.size() == 10 &&
+        val.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    // Restrict external URLs to http(s):// to prevent javascript:/data: XSS
+    function isValidHttpUrl(val) {
+      return val is string &&
+        val.size() <= 500 &&
+        (val.matches("^https://.*") || val.matches("^http://.*"));
+    }
+
+    function isPositiveAmount(val) {
+      return val is number && val > 0 && val <= 10000000000;
+    }
+
+    function isNonNegativeAmount(val) {
+      return val is number && val >= 0 && val <= 10000000000;
+    }
+
+    function isValidYear(val) {
+      return val is int && val >= 2000 && val <= 2100;
+    }
+
+    function isValidMonth(val) {
+      return val is int && val >= 1 && val <= 12;
+    }
+
+    function isWeddingFileChunkId(docId) {
+      return docId.matches("^wfile_file_[A-Za-z0-9_-]+_[0-9]+$");
+    }
+
+    // ===============================================================
+    // Domain Validators (invoked on BOTH create and update)
+    // ===============================================================
+
+    function isValidTransaction(data) {
+      return hasRequiredFields(data, [
+          'name', 'amount', 'type', 'category', 'kind', 'memo', 'date', 'year', 'month'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'name', 'amount', 'type', 'category', 'kind', 'memo', 'date', 'year', 'month',
+          'owner', 'fromFixed', 'fixedId'
+        ]) &&
+        isNonEmptyString(data.name, 200) &&
+        isPositiveAmount(data.amount) &&
+        data.type in ['expense', 'income'] &&
+        isNonEmptyString(data.category, 40) &&
+        data.kind in ['fixed', 'variable'] &&
+        isBoundedString(data.memo, 500) &&
+        isValidDateStr(data.date) &&
+        isValidYear(data.year) &&
+        isValidMonth(data.month) &&
+        isNullableEmailInAllowlist(data, 'owner') &&
+        (!('fromFixed' in data) || data.fromFixed is bool) &&
+        (!('fixedId' in data) || isNonEmptyString(data.fixedId, 100));
+    }
+
+    function isValidSkippedFixedMarker(data) {
+      return hasRequiredFields(data, ['fixedId', 'year', 'month', 'date', 'fromFixed', 'skipped']) &&
+        hasOnlyAllowedFields(data, ['fixedId', 'year', 'month', 'date', 'fromFixed', 'skipped']) &&
+        isNonEmptyString(data.fixedId, 100) &&
+        isValidYear(data.year) &&
+        isValidMonth(data.month) &&
+        isValidDateStr(data.date) &&
+        data.fromFixed == true &&
+        data.skipped == true;
+    }
+
+    function isValidFixedItem(data) {
+      return hasRequiredFields(data, ['name', 'amount', 'type', 'category', 'day']) &&
+        hasOnlyAllowedFields(data, [
+          'name', 'amount', 'type', 'category', 'day', 'startYear', 'startMonth'
+        ]) &&
+        isNonEmptyString(data.name, 100) &&
+        isPositiveAmount(data.amount) &&
+        data.type in ['expense', 'income'] &&
+        isNonEmptyString(data.category, 40) &&
+        data.day is int && data.day >= 1 && data.day <= 31 &&
+        (!('startYear' in data) || isValidYear(data.startYear)) &&
+        (!('startMonth' in data) || isValidMonth(data.startMonth));
+    }
+
+    function isValidBudgetSettings(data) {
+      return hasOnlyAllowedFields(data, ['amount', 'months']) &&
+        (!('amount' in data) || isPositiveAmount(data.amount)) &&
+        (!('months' in data) || (data.months is map && data.months.size() <= 240));
+    }
+
+    function isValidWeddingSettings(data) {
+      return hasOnlyAllowedFields(data, [
+          'date', 'time', 'place', 'sheetUrl', 'memo', 'totalBudget'
+        ]) &&
+        (!('date' in data) || data.date == null || isValidDateStr(data.date)) &&
+        isNullableString(data, 'time', 10) &&
+        isNullableString(data, 'place', 100) &&
+        (!('sheetUrl' in data) || data.sheetUrl == null || data.sheetUrl == '' || isValidHttpUrl(data.sheetUrl)) &&
+        isNullableString(data, 'memo', 50000) &&
+        (!('totalBudget' in data) || data.totalBudget == null || isNonNegativeAmount(data.totalBudget));
+    }
+
+    function isValidFileChunk(data, docId) {
+      return hasRequiredFields(data, ['kind', 'fileId', 'i', 'data']) &&
+        hasOnlyAllowedFields(data, ['kind', 'fileId', 'i', 'data']) &&
+        data.kind == 'wfile' &&
+        isNonEmptyString(data.fileId, 100) &&
+        data.fileId.matches("^file_[A-Za-z0-9_-]+$") &&
+        data.i is int && data.i >= 0 && data.i < 30 &&
+        docId == "wfile_" + data.fileId + "_" + string(data.i) &&
+        data.data is bytes && data.data.size() > 0 && data.data.size() <= 900000;
+    }
+
+    function isValidBudgetPlan(data, docId) {
+      return hasRequiredFields(data, ['owner', 'name', 'income', 'items']) &&
+        hasOnlyAllowedFields(data, ['owner', 'name', 'income', 'items']) &&
+        data.owner == request.auth.token.email &&
+        data.owner == docId &&
+        isBoundedString(data.name, 40) &&
+        isPositiveAmount(data.income) &&
+        data.items is list && data.items.size() <= 100;
+    }
+
+    function isValidWeddingItem(data) {
+      return hasRequiredFields(data, [
+          'name', 'category', 'planned', 'payer', 'memo', 'payments', 'order'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'name', 'category', 'planned', 'payer', 'memo', 'payments', 'order',
+          'vendorId', 'vendor', 'status', 'excludeSettle'
+        ]) &&
+        isNonEmptyString(data.name, 100) &&
+        isNonEmptyString(data.category, 40) &&
+        isNonNegativeAmount(data.planned) &&
+        isNonEmptyString(data.payer, 100) &&
+        (data.payer == 'both' || data.payer in allowedEmails()) &&
+        isBoundedString(data.memo, 500) &&
+        data.payments is list && data.payments.size() <= 100 &&
+        data.order is int && data.order >= 0 && data.order <= 100000 &&
+        isNullableString(data, 'vendorId', 100) &&
+        isNullableString(data, 'vendor', 100) &&
+        isNullableString(data, 'status', 30) &&
+        (!('excludeSettle' in data) || data.excludeSettle is bool);
+    }
+
+    function isValidWeddingTask(data) {
+      return hasRequiredFields(data, ['title', 'period', 'done', 'memo', 'order']) &&
+        hasOnlyAllowedFields(data, ['title', 'period', 'done', 'memo', 'order']) &&
+        isNonEmptyString(data.title, 150) &&
+        isNonEmptyString(data.period, 30) &&
+        data.period in ['d12_9', 'd8_6', 'd5_4', 'd3_2', 'd1', 'dweek', 'dday', 'after', 'anytime'] &&
+        data.done is bool &&
+        isBoundedString(data.memo, 500) &&
+        data.order is int && data.order >= 0 && data.order <= 100000;
+    }
+
+    function isValidWeddingVendor(data) {
+      return hasRequiredFields(data, ['category', 'name', 'price', 'contact', 'memo', 'status']) &&
+        hasOnlyAllowedFields(data, [
+          'category', 'name', 'price', 'contact', 'memo', 'status', 'group', 'url'
+        ]) &&
+        isNonEmptyString(data.category, 40) &&
+        isNonEmptyString(data.name, 100) &&
+        isNonNegativeAmount(data.price) &&
+        isBoundedString(data.contact, 150) &&
+        isBoundedString(data.memo, 500) &&
+        data.status in ['candidate', 'chosen'] &&
+        isNullableString(data, 'group', 60) &&
+        (!('url' in data) || data.url == null || data.url == '' || isValidHttpUrl(data.url));
+    }
+
+    function isValidWeddingEvent(data) {
+      return hasRequiredFields(data, ['title', 'date', 'memo']) &&
+        hasOnlyAllowedFields(data, ['title', 'date', 'time', 'memo', 'itemId']) &&
+        isNonEmptyString(data.title, 100) &&
+        isValidDateStr(data.date) &&
+        isBoundedString(data.memo, 500) &&
+        isNullableString(data, 'time', 10) &&
+        isNullableString(data, 'itemId', 100);
+    }
+
+    function isValidWeddingFileMeta(data) {
+      return hasRequiredFields(data, ['kind', 'name', 'mime', 'size', 'chunks', 'createdAt']) &&
+        hasOnlyAllowedFields(data, [
+          'kind', 'name', 'mime', 'size', 'chunks', 'createdAt', 'owner', 'itemId', 'memo'
+        ]) &&
+        data.kind == 'file' &&
+        isNonEmptyString(data.name, 150) &&
+        data.mime in ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'] &&
+        data.size is int && data.size > 0 && data.size <= 15728640 &&
+        data.chunks is int && data.chunks >= 1 && data.chunks <= 30 &&
+        isNonEmptyString(data.createdAt, 60) &&
+        isNullableEmailInAllowlist(data, 'owner') &&
+        isNullableString(data, 'itemId', 100) &&
+        isNullableString(data, 'memo', 500);
+    }
+
+    // ===============================================================
+    // Default Deny (all unmatched paths and subcollections)
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Transactions (shared couple ledger + skipped fixed-item markers)
     match /transactions/{docId} {
-      allow read, write: if isAllowed();
+      allow read, delete: if isAllowed();
+      allow create, update: if isAllowed() &&
+        (isValidTransaction(request.resource.data) || isValidSkippedFixedMarker(request.resource.data));
     }
 
-    // 고정비
+    // Recurring fixed income/expense templates
     match /fixed_items/{docId} {
-      allow read, write: if isAllowed();
+      allow read, delete: if isAllowed();
+      allow create, update: if isAllowed() && isValidFixedItem(request.resource.data);
     }
 
-    // 앱 설정 (월 예산 등)
+    // Settings — LIST is explicitly forbidden across all sub-matches so 800KB binary
+    // chunks in settings/wfile_* can never be fetched in bulk.
+    match /settings/budget {
+      allow get, delete: if isAllowed();
+      allow list: if false;
+      allow create, update: if isAllowed() && isValidBudgetSettings(request.resource.data);
+    }
+
+    match /settings/wedding {
+      allow get: if isAllowed();
+      allow list, delete: if false;
+      allow create, update: if isAllowed() && isValidWeddingSettings(request.resource.data);
+    }
+
+    // Write-once immutable binary chunks for wedding contract files
     match /settings/{docId} {
-      allow read, write: if isAllowed();
+      allow get, delete: if isAllowed() && isWeddingFileChunkId(docId);
+      allow list, update: if false;
+      allow create: if isAllowed() &&
+        isWeddingFileChunkId(docId) &&
+        isValidFileChunk(request.resource.data, docId);
     }
 
-    // 개인 예산안 (문서 ID = 이메일, 서로 열람 가능)
+    // Personal salary allocation plans (docId = email; both partners can view, only owner can edit/delete)
     match /budget_plans/{docId} {
-      allow read, write: if isAllowed();
+      allow read: if isAllowed();
+      allow create: if isOwner(docId) && isValidBudgetPlan(request.resource.data, docId);
+      allow update: if isOwner(docId) &&
+        isValidBudgetPlan(request.resource.data, docId) &&
+        request.resource.data.owner == resource.data.owner;
+      allow delete: if isOwner(docId);
     }
 
-    // 결혼 준비 (예산 항목 / 체크리스트 / 업체 / 하객 / 일정)
-    match /wedding_items/{docId}   { allow read, write: if isAllowed(); }
-    match /wedding_tasks/{docId}   { allow read, write: if isAllowed(); }
-    match /wedding_vendors/{docId} { allow read, write: if isAllowed(); }
-    match /wedding_guests/{docId}  { allow read, write: if isAllowed(); }
-    match /wedding_events/{docId}  { allow read, write: if isAllowed(); }
+    // Wedding budget items
+    match /wedding_items/{docId} {
+      allow read, delete: if isAllowed();
+      allow create, update: if isAllowed() && isValidWeddingItem(request.resource.data);
+    }
+
+    // Wedding preparation checklist tasks
+    match /wedding_tasks/{docId} {
+      allow read, delete: if isAllowed();
+      allow create, update: if isAllowed() && isValidWeddingTask(request.resource.data);
+    }
+
+    // Wedding vendor candidates & chosen vendors
+    match /wedding_vendors/{docId} {
+      allow read, delete: if isAllowed();
+      allow create, update: if isAllowed() && isValidWeddingVendor(request.resource.data);
+    }
+
+    // Wedding schedule events
+    match /wedding_events/{docId} {
+      allow read, delete: if isAllowed();
+      allow create, update: if isAllowed() && isValidWeddingEvent(request.resource.data);
+    }
+
+    // Wedding contract file metadata (stored in wedding_guests with kind == 'file')
+    // Only name, itemId, and memo may change on update; binary metadata & owner are immutable.
+    match /wedding_guests/{docId} {
+      allow read, delete: if isAllowed();
+      allow create: if isAllowed() &&
+        docId.matches("^file_[A-Za-z0-9_-]+$") &&
+        isValidWeddingFileMeta(request.resource.data) &&
+        (!('owner' in request.resource.data) ||
+          request.resource.data.owner == null ||
+          request.resource.data.owner == request.auth.token.email);
+      allow update: if isAllowed() &&
+        isValidWeddingFileMeta(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'itemId', 'memo']) &&
+        areImmutableFieldsUnchanged(['kind', 'mime', 'size', 'chunks', 'createdAt', 'owner']);
+    }
   }
 }

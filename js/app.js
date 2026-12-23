@@ -12,16 +12,16 @@ import {
 } from "./db.js";
 import { setupAuth }      from "./auth.js";
 import { setupThemeToggle } from "./theme.js";
-import { setupTxModal, openAddModal } from "./modals/txModal.js";
+import { setupTxModal, openAddModal, resetTxSuggestPool } from "./modals/txModal.js";
 import { setupFixedModal } from "./modals/fixedModal.js";
 import { setupCsvModal }  from "./modals/csvModal.js";
 import { setupBudgetModal, openBudgetModal } from "./modals/budgetModal.js";
 import { renderCalendarView, calendarSelectedDate } from "./views/calendar.js";
-import { renderListView }     from "./views/list.js";
+import { renderListView, resetListViewState } from "./views/list.js";
 import { renderStatsView, setupCategoryDetailModal } from "./views/stats.js";
 import { renderFixedView }    from "./views/fixed.js";
 import { renderPlanView, resetPlanEdit } from "./views/plan.js";
-import { renderWeddingView, setWeddingSegment, markWeddingStale, weddingAddAction } from "./views/wedding.js";
+import { renderWeddingView, setWeddingSegment, markWeddingStale, weddingAddAction, resetWeddingViewState } from "./views/wedding.js";
 import { resetMemoDraft } from "./views/weddingMemo.js";
 import { setupWeddingModals } from "./modals/weddingModal.js";
 import { setupWeddingImportModal } from "./modals/weddingImportModal.js";
@@ -77,11 +77,24 @@ export async function initApp() {
 export function resetSessionUI() {
   clearSnapshot(); // 로그아웃한 기기에는 저장본을 남기지 않는다
   state.saved = null;
+  state.transactions = [];
+  state.transactionsYM = null;
+  state.fixedItems = [];
+  state.skippedFixedIds = new Set();
+  state.budget = null;
+  state.budgetDefault = null;
+  state.budgetMonths = {};
+  state.budgetPlans = [];
+  state.budgetPlansReady = false;
+  state.wedding = { config: null, items: [], tasks: [], vendors: [], events: [], files: [], loadError: false };
   loadError = null;
   loadedYM = null;
   resetPlanEdit();
   resetMemoDraft();
   resetWeddingFileUI(); // 고른 파일·열어 둔 서류를 놓아준다
+  resetWeddingViewState();
+  resetTxSuggestPool();
+  resetListViewState();
   // 열린 모달은 각자의 닫기 버튼으로 닫아 모달별 정리 로직을 태운다 (확인 다이얼로그는 취소)
   document.querySelector(".confirm-overlay:not(.is-closing) .confirm-cancel")?.click();
   document.querySelectorAll(".modal-overlay:not(.hidden):not(.is-closing) .modal-close").forEach(b => b.click());

@@ -191,20 +191,29 @@ export function setupWeddingFileModal() {
     await refreshList();
   });
 
-  // 보기 창
+  // 보기 창 — 닫을 때 새 탭으로 열지 않은 Blob URL은 즉시 해제해 메모리를 돌려준다
   const view = $("weddingFileViewModal");
-  $("wdFileViewClose").addEventListener("click", () => closeOverlay(view));
-  view.addEventListener("click", e => { if (e.target === view) closeOverlay(view); });
+  const closeView = () => {
+    closeOverlay(view);
+    if (!openedInTab) {
+      const url = viewUrl;
+      setTimeout(() => { if (viewUrl === url && !openedInTab) releaseUrl(); }, 400);
+    }
+  };
+  $("wdFileViewClose").addEventListener("click", closeView);
+  view.addEventListener("click", e => { if (e.target === view) closeView(); });
 }
 
 // ── 보기 창 ───────────────────────────────────────────────────
 
 let viewSeq = 0;
-let viewUrl = null; // 지금 보여 주는 파일의 blob: 주소 — 다른 파일을 열거나 로그아웃할 때 놓아준다
+let viewUrl = null; // 지금 보여 주는 파일의 blob: 주소 — 닫거나 다른 파일을 열 때 놓아준다
+let openedInTab = false; // "새 탭에서 열기"를 눌렀으면 새 탭이 주소를 쓰는 동안 놓지 않는다
 
 function releaseUrl() {
   if (viewUrl) URL.revokeObjectURL(viewUrl);
   viewUrl = null;
+  openedInTab = false;
 }
 
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf" };
@@ -254,7 +263,7 @@ export async function openWeddingFileViewer(file) {
     ? `<img class="wd-file-img" src="${viewUrl}" alt="${escapeHtml(file.name)}" />`
     : `<div class="wd-file-doc">${icon("file", 40)}<span>${kind === "pdf" ? "PDF 문서" : "파일"} · ${fmtSize(file.size)}</span></div>`;
   const openLink = kind === "other" ? ""
-    : `<a class="filter-apply-btn wd-file-link" href="${viewUrl}" target="_blank" rel="noopener">${icon("link", 14)}새 탭에서 열기</a>`;
+    : `<a class="filter-apply-btn wd-file-link" id="wdFileOpenTab" href="${viewUrl}" target="_blank" rel="noopener">${icon("link", 14)}새 탭에서 열기</a>`;
   body.innerHTML = `${head}
     <div class="wd-file-stage">${stage}</div>
     <div class="wd-file-actions">
@@ -262,6 +271,7 @@ export async function openWeddingFileViewer(file) {
       <a class="filter-reset-btn wd-file-link" href="${viewUrl}" download="${escapeHtml(downloadName(file))}">${icon("download", 14)}내려받기</a>
       ${editBtn}
     </div>`;
+  body.querySelector("#wdFileOpenTab")?.addEventListener("click", () => { openedInTab = true; });
   bindEdit();
 }
 
